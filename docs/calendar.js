@@ -7,11 +7,7 @@ const dateKey = date => Date.UTC(date.getFullYear(),date.getMonth(),date.getDate
 const format = (date,options) => date.toLocaleDateString("en-US",options);
 const full = date => format(date,{weekday:"long",year:"numeric",month:"long",day:"numeric"});
 const periods = ["Morning","Afternoon","Evening"];
-const fields = [
-  ["when","Time of day",periods],
-  ["mood","Mood",["Calm","Happy","Low","Tense"]],
-  ["pain","Pain",["None","Mild","Moderate","Severe"]]
-];
+const painLabel = value => value==="None"?"No pain":value?value+" pain":"";
 let today=localDay(), selected=today, month=monthOf(today);
 const entries = new Map();
 const small = matchMedia("(max-width: 540px)");
@@ -95,8 +91,7 @@ function updateDetails(){
     if(!info.length) info.push("No entry");
   }
   $("dateInfo").textContent=info.join(" · ");
-  const pain=log?.pain==="None"?"No pain":log?.pain?log.pain+" pain":"";
-  $("summary").textContent=[log?.mood,pain].filter(Boolean).join(" · ");
+  $("summary").textContent=[log?.mood,painLabel(log?.pain)].filter(Boolean).join(" · ");
   $("plus").toggleAttribute("hidden",Boolean(log)||future);
   $("edit").toggleAttribute("hidden",!log||future);
   $("log").querySelector("span").textContent=future?"Back to today":log?(mid.matches?"Edit log":"Edit check-in"):current?"Log today":"Log day";
@@ -163,12 +158,21 @@ function openEntry(){
   $("delete").hidden=!prev;
   $("delete").textContent="Delete";
   $("period").checked=Boolean(prev?.period);
-  $("choices").innerHTML=fields.map(([key,label,opts])=>{
+  function options(key,values){
     const saved=prev?.[key]??(key==="when"?periods[getTime()]:"");
-    const optional=key!=="when";
-    return `<fieldset id="${key}"><legend>${label}${optional?"<small>Optional</small>":""}</legend>
-       <div class="options">${opts.map(opt=>`<label><input type="${optional?"checkbox":"radio"}" name="${key}" value="${opt}" ${opt===saved?"checked":""}><span>${opt}</span></label>`).join("")}</div></fieldset>`;
-  }).join("");
+    const type=key==="when"?"radio":"checkbox";
+    return values.map(value=>`<label><input type="${type}" name="${key}" value="${value}" ${value===saved?"checked":""}><span>${key==="pain"?painLabel(value):value}</span></label>`).join("");
+  }
+  $("choices").innerHTML=`
+    <fieldset id="when"><legend>Time of day</legend>
+      <div class="options">${options("when",periods)}</div>
+    </fieldset>
+    <fieldset id="feelings"><legend>How are you feeling?<small>Optional</small></legend>
+      <div class="options">
+        ${options("mood",["Calm","Happy","Low","Tense"])}
+        ${options("pain",["None","Mild","Moderate","Severe"])}
+      </div>
+    </fieldset>`;
   $("entry").showModal();
 }
 $("log").onclick=openEntry;
@@ -176,7 +180,7 @@ $("logForm").onchange=e=>{
   $("delete").textContent="Delete";
   const input=e.target;
   if(input.type==="checkbox"&&input.checked&&input.name!=="period") {
-    for(const cb of input.closest("fieldset").querySelectorAll("input")) if(cb!==input) cb.checked=false;
+    for(const cb of e.currentTarget.elements.namedItem(input.name)) if(cb!==input) cb.checked=false;
   }
 };
 $("logForm").onsubmit=e=>{

@@ -107,6 +107,8 @@ fieldset{padding:0;border:0;min-width:0;margin-top:20px}
 legend{font-weight:545;font-size:.965rem;letter-spacing:-.02em;padding:0;margin-bottom:9px}
 legend small{font-size:.83rem;color:var(--muted);font-weight:415;margin-left:6px}
 .options,.form-actions{display:flex;gap:6px}
+#feelings .options{display:grid;grid-template-columns:repeat(4,1fr)}
+#feelings label:has([name=pain]){grid-column:span 2}
 .options label{cursor:pointer;flex:1;position:relative}
 .options input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
 .options span{display:flex;align-items:center;justify-content:center;min-height:42px;font-size:.875rem;font-weight:470;border-radius:14px;background:#ffffffcf;box-shadow:0 0 0 1px #6d71941e;letter-spacing:-.02em;transition:background .2s,box-shadow .2s}
@@ -186,5 +188,8 @@ legend small{font-size:.83rem;color:var(--muted);font-weight:415;margin-left:6px
   main{padding-block:calc(70px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom))}
   .glass{--outer:17px;--row:43px}
   .key{margin-block:12px}
+  #logDate{margin-bottom:10px}
+  #entry fieldset{margin-top:12px}
+  #entry .sample{margin:14px 0}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
