@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <meta name="theme-color" content="#f8faff">
+ <title>Lune — Cycle calendar</title>
+ <meta name="description" content="A cycle calendar with soft rings for your daily check-ins.">
+ <link rel="icon" type="image/svg+xml" href="mark.svg">
+ <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
+ <link rel="stylesheet" href="styles.css">
+ <script src="calendar.js" defer></script>
+</head>
+<body>
+ <div class="scene" aria-hidden="true"><img src="ribbon.png" alt="" width="852" height="1846" fetchpriority="high"></div>
+ <header class="branding">
+  <div class="brand"><img src="mark.svg" width="38" height="38" alt="">Lune<span>Cycle calendar</span></div>
+  <button id="guide" class="guide-link" aria-haspopup="dialog">
+   <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.25"/><path d="M12 11v5m0-9v.3" stroke-width="2"/></svg>
+   Ring guide
+  </button>
+ </header>
+ <main>
+  <section class="glass" aria-labelledby="month">
+   <div class="toolbar">
+    <h1 id="month" aria-live="polite" aria-atomic="true"></h1>
+    <div class="nav">
+     <button class="today-btn frosted" id="today">Today</button>
+     <button id="prev" class="arrow frosted" aria-label="Previous month"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg></button>
+     <button id="next" class="arrow frosted" aria-label="Next month"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></svg></button>
+    </div>
+   </div>
+   <div id="calendar">
+    <div class="weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+    <div id="days" role="group" aria-label="Calendar dates"></div>
+   </div>
+   <div class="key">
+    <span><i class="mini period"></i>Period</span>
+    <span><i class="mini"></i>Check-in</span>
+   </div>
+   <div class="details">
+    <div role="status" aria-atomic="true" id="selection"><h2 id="dateTitle"></h2><div id="dateInfo"></div></div>
+    <button class="primary" id="log" aria-haspopup="dialog">
+     <svg aria-hidden="true" class="icon" viewBox="0 0 24 24" id="plus"><path d="M12 5v14M5 12h14"/></svg>
+     <svg aria-hidden="true" class="icon" viewBox="0 0 24 24" id="edit" hidden><path d="m15 5 4 4M4 20l4.5-1L20 7.5a2.8 2.8 0 0 0-4-4L4.9 14.7Z"/></svg>
+     <span>Log today</span>
+    </button>
+   </div>
+  </section>
+ </main>
+ <dialog id="about" aria-labelledby="guideTitle">
+  <div class="sheet">
+   <div class="dialog-header"><h2 id="guideTitle">Your rings</h2><button class="close" aria-label="Close ring guide"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+   <p>Each ring shows when you last checked in that day. A single evening check-in draws a full circle.</p>
+   <div class="examples"></div>
+   <div class="color-note"><i class="mini period"></i><span>Pink marks days you logged period flow.</span></div>
+   <div class="color-note"><i class="mini"></i><span>Blue marks other check-ins.</span></div>
+   <p>Log as much or as little as you like. Optional answers never change how far the ring fills.</p>
+   <p class="sample">This preview uses sample entries. Your edits stay in this tab and reset on refresh.</p>
+   <button class="primary wide" id="done">Got it</button>
+  </div>
+ </dialog>
+ <dialog id="entry" aria-labelledby="logTitle" aria-describedby="logDate">
+  <form class="sheet" id="logForm">
+   <div class="dialog-header">
+    <h2 id="logTitle">Daily check-in</h2><button type="button" class="close" aria-label="Close without saving"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+   </div>
+   <p id="logDate"></p>
+   <div id="choices"></div>
+   <p class="sample">Preview only. Changes reset on refresh.</p>
+   <div class="form-actions">
+    <button type="button" id="delete" hidden>Delete</button>
+    <button type="submit" class="primary wide">Save check-in</button>
+   </div>
+  </form>
+ </dialog>
+</body>
+</html>
