@@ -9,7 +9,6 @@ const full = date => format(date,{weekday:"long",year:"numeric",month:"long",day
 const periods = ["Morning","Afternoon","Evening"];
 const fields = [
   ["when","Time of day",periods],
-  ["flow","Period flow",["None","Light","Medium","Heavy"]],
   ["mood","Mood",["Calm","Happy","Low","Tense"]],
   ["pain","Pain",["None","Mild","Moderate","Severe"]]
 ];
@@ -17,7 +16,6 @@ let today=localDay(), selected=today, month=monthOf(today);
 const entries = new Map();
 const small = matchMedia("(max-width: 540px)");
 const mid = matchMedia("(max-width: 400px)");
-const isPeriod = entry => Boolean(entry?.flow && entry.flow!=="None");
 const isSame = (a,b) => dateKey(a)===dateKey(b);
 const entryFor = day => entries.get(dateKey(day));
 const getTime = () => new Date().getHours()<12 ? 0 : new Date().getHours()<17 ? 1 : 2;
@@ -30,24 +28,23 @@ for(let i=1;i<=110;i++){
   if(!moment) continue;
   entries.set(dateKey(shift(today,-i)),{
     when:periods[moment-1],
-    flow:period ? ["Light","Medium","Heavy","Medium","Light"][offset] : "None",
-    mood:["Happy","Calm","","Low","","Calm"][i%6],pain:period&&offset===1?"Mild":""
+    period,
+    mood:period&&offset===1?"Calm":["Happy","Calm","","Low","","Calm"][i%6],pain:period&&offset===1?"Mild":""
   });
 }
 const cycleDay = day => {
   let last;
   for(const [key,entry] of entries){
-    if(key<=dateKey(day) && isPeriod(entry) && (last==null||key>last)) last=key;
+    if(key<=dateKey(day) && entry.period && (last==null||key>last)) last=key;
   }
   if(last==null) return null;
-  while(isPeriod(entries.get(last-1))) last--;
+  while(entries.get(last-1)?.period) last--;
   return dateKey(day)-last+1;
 };
 document.body.insertAdjacentHTML("afterbegin",`
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <linearGradient id="ice" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#93ceff"/><stop offset="1" stop-color="#62aceb"/></linearGradient>
-    <linearGradient id="blush" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#ffb2c5"/><stop offset="1" stop-color="#f8779b"/></linearGradient>
   </defs>
 </svg>`);
 function ring(when,delay=0,animate=true) {
@@ -66,16 +63,16 @@ function drawCalendar(animate=true,celebrate=false){
   const fragment=document.createDocumentFragment();
   for(let i=0;i<n;i++){
     const date=shift(first,i),off=!isSame(monthOf(date),month),chosen=isSame(date,selected);
-    const log=off?undefined:entryFor(date), period=isPeriod(log);
+    const log=off?undefined:entryFor(date), period=log?.period;
     const el=document.createElement("button");
     el.className="day"+(off?" off":"")+(log?" has-log":"")+(period?" period":"")+(date>today?" future":"");
     el.type="button";
     el.tabIndex=chosen?0:-1;
     el.dataset.offset=String(i-start);
-    el.setAttribute("aria-label",full(date)+(log?", "+log.when.toLowerCase()+(period?", period flow":" check-in"):""));
+    el.setAttribute("aria-label",full(date)+(log?", "+log.when.toLowerCase()+(period?", period logged":" check-in"):""));
     el.setAttribute("aria-pressed",String(chosen));
     if(isSame(date,today)) el.setAttribute("aria-current","date");
-    const arc=log?ring(log.when,animate ? 10*i : 0,animate||(celebrate&&chosen)):"";
+    const arc=log&&!period?ring(log.when,animate ? 10*i : 0,animate||(celebrate&&chosen)):"";
     el.innerHTML=`<span class="disc">${arc}<span>${date.getDate()}</span></span>`;
     el.addEventListener("click",()=>choose(date,true));
     fragment.append(el);
@@ -94,10 +91,12 @@ function updateDetails(){
   if(future) info.push("Upcoming day");
   else {
     if(cycle!=null) info.push("Cycle day "+cycle);
-    if(log) info.push(isPeriod(log)?log.flow+" flow":log.when);
+    if(log) info.push(log.period?"Period":log.when);
     if(!info.length) info.push("No entry");
   }
   $("dateInfo").textContent=info.join(" · ");
+  const pain=log?.pain==="None"?"No pain":log?.pain?log.pain+" pain":"";
+  $("summary").textContent=[log?.mood,pain].filter(Boolean).join(" · ");
   $("plus").toggleAttribute("hidden",Boolean(log)||future);
   $("edit").toggleAttribute("hidden",!log||future);
   $("log").querySelector("span").textContent=future?"Back to today":log?(mid.matches?"Edit log":"Edit check-in"):current?"Log today":"Log day";
@@ -163,6 +162,7 @@ function openEntry(){
   $("logTitle").textContent=prev?"Edit check-in":"Daily check-in";
   $("delete").hidden=!prev;
   $("delete").textContent="Delete";
+  $("period").checked=Boolean(prev?.period);
   $("choices").innerHTML=fields.map(([key,label,opts])=>{
     const saved=prev?.[key]??(key==="when"?periods[getTime()]:"");
     const optional=key!=="when";
@@ -172,21 +172,22 @@ function openEntry(){
   $("entry").showModal();
 }
 $("log").onclick=openEntry;
-$("choices").onchange=e=>{
+$("logForm").onchange=e=>{
   $("delete").textContent="Delete";
   const input=e.target;
-  if(input.type==="checkbox"&&input.checked) {
+  if(input.type==="checkbox"&&input.checked&&input.name!=="period") {
     for(const cb of input.closest("fieldset").querySelectorAll("input")) if(cb!==input) cb.checked=false;
   }
 };
 $("logForm").onsubmit=e=>{
   e.preventDefault();
   const value=Object.fromEntries(new FormData(e.currentTarget));
+  value.period=$("period").checked;
   const before=entryFor(selected);
   entries.set(dateKey(selected),value);
   $("entry").close();
   drawCalendar(false,true);
-  if(before && before.when!==value.when){
+  if(before && !before.period && !value.period && before.when!==value.when){
     const start=[66.67,33.33,0][periods.indexOf(before.when)];
     $("days").querySelector('[aria-pressed="true"] .ring').style.setProperty("--start",start);
   }
