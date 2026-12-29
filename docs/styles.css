@@ -2,7 +2,7 @@
 :root {
   font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   color:#252738;background:#f8faff;
-  --ink:#262939;--muted:#63677c;--blue:#7bbaf0;--pink:#f88ca8;
+  --ink:#262939;--muted:#63677c;--blue:#7bbaf0;--red:#ed5057;--blush:#ffe6e6;
   -webkit-font-smoothing:antialiased;
 }
 *{box-sizing:border-box}
@@ -59,14 +59,13 @@ h1 span{color:#787a8d;font-weight:400;letter-spacing:-.046em;margin-left:.1em}
 .off .disc{background:transparent;box-shadow:none}
 .day.future:not(.off){color:#73778b}
 .has-log .disc{background:rgba(238,247,255,.83)}
-.has-log.period .disc{background:rgba(255,239,244,.86)}
-.day[aria-pressed=true] .disc{background:var(--ink);color:#fff;box-shadow:inset 0 1px 4px #ffffff0a,0 4px 10px #30355224,0 0 0 3px #ffffff8f}
+.day.period .disc{background:var(--blush);border:calc(var(--size) * .064) solid var(--red)}
+.day.period[aria-pressed=true] .disc{color:var(--ink);font-weight:720;box-shadow:0 0 0 2px white,0 0 0 4px var(--ink)}
+.day:not(.period)[aria-pressed=true] .disc{background:var(--ink);color:#fff;box-shadow:inset 0 1px 4px #ffffff0a,0 4px 10px #30355224,0 0 0 3px #ffffff8f}
 .day[aria-current=date]:not([aria-pressed=true]) .disc:after{content:"";position:absolute;bottom:15%;background:currentColor;width:4px;height:4px;border-radius:100%}
 .ring{width:100%;height:100%;position:absolute;inset:0;overflow:visible;pointer-events:none;fill:none;stroke-width:3.3;stroke-linecap:round;transform:rotate(-90deg)}
 .ring .track{stroke:var(--blue);opacity:.20}
 .ring .arc{stroke:url(#ice);stroke-dasharray:100 100;stroke-dashoffset:var(--gap)}
-.period .ring .arc{stroke:url(#blush)}
-.period .ring .track{stroke:var(--pink)}
 [aria-pressed=true] .ring{transform:rotate(-90deg) scale(1.13);stroke-width:3.12}
 [aria-pressed=true] .track{opacity:.32}
 .animate .arc{animation:fill .87s cubic-bezier(.2,.73,.24,1) both;animation-delay:var(--delay,0s)}
@@ -74,8 +73,9 @@ h1 span{color:#787a8d;font-weight:400;letter-spacing:-.046em;margin-left:.1em}
 .key{display:flex;justify-content:center;gap:26px;align-items:center;color:#5e6277;font-size:.875rem;letter-spacing:-.012em;margin:clamp(17px,2.75vh,27px) 0}
 .key span,.color-note{display:flex;align-items:center;gap:8px}
 .mini{display:inline-block;width:15px;height:15px;border-radius:50%;flex:none;background:conic-gradient(var(--blue) 0 72%,#8dcafa40 72%);mask:radial-gradient(closest-side,#0000 65%,#000 70%)}
-.mini.period{background:conic-gradient(var(--pink) 0 72%,#ffa2be40 72%)}
-.details{border-top:1px solid #747b961f;padding-top:clamp(20px,2.9vh,28px)}
+.mini.period{mask:none;background:var(--blush);border:2px solid var(--red)}
+.details{min-height:calc(5.4rem + clamp(20px,2.9vh,28px));border-top:1px solid #747b961f;padding-top:clamp(20px,2.9vh,28px)}
+#summary:not(:empty){margin-top:7px;width:fit-content;border-radius:18px;padding:5px 10px;background:#ffffffb8;box-shadow:inset 0 0 0 1px #ffffffcf;color:#45495e;font-size:.8125rem;letter-spacing:-.015em;font-weight:510}
 #dateTitle{font-size:clamp(1.0625rem,2.2vh,1.26rem);line-height:1.3;font-weight:565;letter-spacing:-.038em}
 #dateInfo{font-size:.90625rem;line-height:1.45;font-weight:435;letter-spacing:-.012em;margin-top:4px;color:#62677b}
 .primary{background:var(--ink);color:white;border-radius:999px;min-height:48px;padding:0 22px;gap:8px;flex:none;font-weight:525;font-size:.965rem;letter-spacing:-.018em;box-shadow:0 4px 12px #343a5718,inset 0 1px 2px #ffffff1c}
@@ -83,7 +83,8 @@ h1 span{color:#787a8d;font-weight:400;letter-spacing:-.046em;margin-left:.1em}
 @media (hover:hover){
   .frosted:hover,.close:hover{background:white;box-shadow:0 2px 10px #52688714;transform:translateY(-1px)}
   .guide-link:hover{background:#ffffff92}
-  .day:not([aria-pressed=true]):hover .disc{transform:scale(1.065);box-shadow:0 3px 12px #717da128,0 0 0 2px #ffffffc9;background:#fff}
+  .day:not([aria-pressed=true]):hover .disc{transform:scale(1.065);box-shadow:0 3px 12px #717da128,0 0 0 2px #ffffffc9}
+  .day:not(.period):not([aria-pressed=true]):hover .disc{background:#fff}
   .primary:hover{background:#373c53;box-shadow:0 6px 20px #343a5725}
 }
 dialog{border:1px solid #fff;padding:0;color:var(--ink);border-radius:32px;width:min(448px,calc(100vw - 26px));max-width:none;max-height:94dvh;margin:auto;background:linear-gradient(150deg,#fff7fa,#fcfcff 45%,#f1f8ff);box-shadow:0 16px 80px #1d223733}
@@ -111,7 +112,11 @@ legend small{font-size:.83rem;color:var(--muted);font-weight:415;margin-left:6px
 .options span{display:flex;align-items:center;justify-content:center;min-height:42px;font-size:.875rem;font-weight:470;border-radius:14px;background:#ffffffcf;box-shadow:0 0 0 1px #6d71941e;letter-spacing:-.02em;transition:background .2s,box-shadow .2s}
 .options label:hover span{background:#eff3fb}
 .options input:checked+span{background:#dcefff;box-shadow:0 0 0 1.5px #91c5f2}
-#flow input:checked+span{background:#ffdfeb;box-shadow:0 0 0 1.5px #f39ab7}
+.period-toggle{display:block;position:relative;cursor:pointer}
+.period-toggle input{position:absolute;opacity:0}
+.period-toggle span{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-weight:545;letter-spacing:-.02em;border-radius:12px}
+.period-toggle span:after{content:"";width:44px;height:26px;border-radius:20px;background:radial-gradient(circle at 13px center,white 9.5px,transparent 10.5px),#a6adbf}
+.period-toggle input:checked+span:after{background:radial-gradient(circle at 31px center,white 9.5px,transparent 10.5px),var(--red)}
 #when input:checked+span{background:var(--ink);color:white;box-shadow:none}
 .form-actions{gap:20px}
 .form-actions .wide{flex:1}
@@ -151,7 +156,7 @@ legend small{font-size:.83rem;color:var(--muted);font-weight:415;margin-left:6px
   .day{font-size:clamp(.925rem,3.9vw,1.0625rem)}
   .key{margin-block:17px 20px;font-size:.8125rem;gap:22px}
   .mini{width:14px;height:14px}
-  .details{padding-top:19px;min-height:70px}
+  .details{padding-top:19px;min-height:99px}
   #dateTitle{font-size:clamp(.975rem,4vw,1.125rem)}
   #dateInfo{font-size:.835rem;margin-top:3px}
   #log{font-size:.89rem;min-height:44px;padding:0 16px;gap:5px}
@@ -173,7 +178,13 @@ legend small{font-size:.83rem;color:var(--muted);font-weight:415;margin-left:6px
   .glass{--gutter:14px;--size:32px}
   #dateTitle{font-size:.9rem}
   #log{font-size:.8rem;padding:0 10px}
+  #summary:not(:empty){font-size:.75rem;padding-inline:7px}
   #dateInfo,.options span{font-size:.775rem}
   .sheet{padding:16px}
+}
+@media(max-width:400px) and (max-height:600px){
+  main{padding-block:calc(70px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom))}
+  .glass{--outer:17px;--row:43px}
+  .key{margin-block:12px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
