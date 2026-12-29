@@ -5,7 +5,7 @@
  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
  <meta name="theme-color" content="#f8faff">
  <title>Loon — Cycle calendar</title>
- <meta name="description" content="A cycle calendar with soft rings for your daily check-ins.">
+ <meta name="description" content="A cycle calendar for logging periods, moods and pain.">
  <link rel="icon" type="image/svg+xml" href="mark.svg">
  <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
  <link rel="stylesheet" href="styles.css">
@@ -17,7 +17,7 @@
   <div class="brand"><img src="mark.svg" width="38" height="38" alt="">Loon<span>Cycle calendar</span></div>
   <button id="guide" class="guide-link" aria-haspopup="dialog">
    <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.25"/><path d="M12 11v5m0-9v.3" stroke-width="2"/></svg>
-   Ring guide
+   Calendar guide
   </button>
  </header>
  <main>
@@ -35,11 +35,11 @@
     <div id="days" role="group" aria-label="Calendar dates"></div>
    </div>
    <div class="key">
-    <span><i class="mini period"></i>Period</span>
-    <span><i class="mini"></i>Check-in</span>
+    <span><i class="mini"></i>Period</span>
    </div>
    <div class="details">
-    <div role="status" aria-atomic="true" id="selection"><h2 id="dateTitle"></h2><div id="dateInfo"></div><div id="summary"></div></div>
+    <div role="status" aria-atomic="true" id="selection"><h2 id="dateTitle"></h2><div id="dateInfo"></div></div>
+    <div id="summary" role="status"></div>
     <button class="primary" id="log" aria-haspopup="dialog">
      <svg aria-hidden="true" class="icon" viewBox="0 0 24 24" id="plus"><path d="M12 5v14M5 12h14"/></svg>
      <svg aria-hidden="true" class="icon" viewBox="0 0 24 24" id="edit" hidden><path d="m15 5 4 4M4 20l4.5-1L20 7.5a2.8 2.8 0 0 0-4-4L4.9 14.7Z"/></svg>
@@ -50,12 +50,9 @@
  </main>
  <dialog id="about" aria-labelledby="guideTitle">
   <div class="sheet">
-   <div class="dialog-header"><h2 id="guideTitle">Your rings</h2><button class="close" aria-label="Close ring guide"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-   <p>Blue rings show the time of your check-in. An evening check-in draws a full circle.</p>
-   <div class="examples"></div>
-   <div class="color-note"><i class="mini period"></i><span>A full red ring marks a logged period, whatever the time.</span></div>
-   <div class="color-note"><i class="mini"></i><span>Blue marks other check-ins.</span></div>
-   <p>Tap a date to see any mood or pain you logged. Both are optional.</p>
+   <div class="dialog-header"><h2 id="guideTitle">Your calendar</h2><button class="close" aria-label="Close calendar guide"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+   <div class="color-note"><i class="mini"></i><span>A full red ring marks a logged period, whatever the time.</span></div>
+   <p>Tap a date to see your check-in below the calendar. You can log up to two moods and one pain level. Both are optional.</p>
    <p class="sample">This preview uses sample entries. Your edits stay in this tab and reset on refresh.</p>
    <button class="primary wide" id="done">Got it</button>
   </div>

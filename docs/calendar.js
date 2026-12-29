@@ -25,7 +25,8 @@ for(let i=1;i<=110;i++){
   entries.set(dateKey(shift(today,-i)),{
     when:periods[moment-1],
     period,
-    mood:period&&offset===1?"Calm":["Happy","Calm","","Low","","Calm"][i%6],pain:period&&offset===1?"Mild":""
+    mood:[period&&offset===1?"Calm":["Happy","Calm","","Low","","Calm"][i%6]].filter(Boolean),
+    pain:period&&offset===1?"Mild":""
   });
 }
 const cycleDay = day => {
@@ -37,21 +38,7 @@ const cycleDay = day => {
   while(entries.get(last-1)?.period) last--;
   return dateKey(day)-last+1;
 };
-document.body.insertAdjacentHTML("afterbegin",`
-<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <linearGradient id="ice" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#93ceff"/><stop offset="1" stop-color="#62aceb"/></linearGradient>
-  </defs>
-</svg>`);
-function ring(when,delay=0,animate=true) {
-  const gap=[66.67,33.33,0][periods.indexOf(when)];
-  return `<svg class="ring${animate?" animate":""}" viewBox="0 0 52 52" aria-hidden="true" style="--gap:${gap};--delay:${delay}ms">
-    <circle class="track" cx="26" cy="26" r="24.25"/>
-    <circle class="arc" pathLength="100" cx="26" cy="26" r="24.25"/>
-  </svg>`;
-}
-document.querySelector(".examples").innerHTML=periods.map((time,i)=>`<div class="example"><span class="disc" aria-hidden="true">${ring(time,i*100)}${i+7}</span>${time}</div>`).join("");
-function drawCalendar(animate=true,celebrate=false){
+function drawCalendar(){
   $("month").innerHTML=format(month,{month:"long"})+"<span> "+month.getFullYear()+"</span>";
   const start=(month.getDay()+6)%7;
   const n=Math.ceil((start+shift(monthOf(month,1),-1).getDate())/7)*7;
@@ -61,15 +48,14 @@ function drawCalendar(animate=true,celebrate=false){
     const date=shift(first,i),off=!isSame(monthOf(date),month),chosen=isSame(date,selected);
     const log=off?undefined:entryFor(date), period=log?.period;
     const el=document.createElement("button");
-    el.className="day"+(off?" off":"")+(log?" has-log":"")+(period?" period":"")+(date>today?" future":"");
+    el.className="day"+(off?" off":"")+(period?" period":"")+(date>today?" future":"");
     el.type="button";
     el.tabIndex=chosen?0:-1;
     el.dataset.offset=String(i-start);
     el.setAttribute("aria-label",full(date)+(log?", "+log.when.toLowerCase()+(period?", period logged":" check-in"):""));
     el.setAttribute("aria-pressed",String(chosen));
     if(isSame(date,today)) el.setAttribute("aria-current","date");
-    const arc=log&&!period?ring(log.when,animate ? 10*i : 0,animate||(celebrate&&chosen)):"";
-    el.innerHTML=`<span class="disc">${arc}<span>${date.getDate()}</span></span>`;
+    el.innerHTML=`<span class="disc">${date.getDate()}</span>`;
     el.addEventListener("click",()=>choose(date,true));
     fragment.append(el);
   }
@@ -91,7 +77,7 @@ function updateDetails(){
     if(!info.length) info.push("No entry");
   }
   $("dateInfo").textContent=info.join(" · ");
-  $("summary").textContent=[log?.mood,painLabel(log?.pain)].filter(Boolean).join(" · ");
+  $("summary").textContent=[...(log?.mood??[]),painLabel(log?.pain)].filter(Boolean).join(" · ");
   $("plus").toggleAttribute("hidden",Boolean(log)||future);
   $("edit").toggleAttribute("hidden",!log||future);
   $("log").querySelector("span").textContent=future?"Back to today":log?(mid.matches?"Edit log":"Edit check-in"):current?"Log today":"Log day";
@@ -150,6 +136,10 @@ for(const dialog of document.querySelectorAll("dialog")){
   dialog.querySelector(".close").onclick=()=>dialog.close();
   dialog.addEventListener("click",e=>{if(e.target===dialog) dialog.close()});
 }
+function limitMoods(){
+  const full=$("feelings").querySelectorAll("[name=mood]:checked").length>=2;
+  for(const mood of $("logForm").elements.namedItem("mood")) mood.disabled=full&&!mood.checked;
+}
 function openEntry(){
   if(selected>today){choose(today);return}
   const prev=entryFor(selected);
@@ -159,42 +149,41 @@ function openEntry(){
   $("delete").textContent="Delete";
   $("period").checked=Boolean(prev?.period);
   function options(key,values){
-    const saved=prev?.[key]??(key==="when"?periods[getTime()]:"");
+    const saved=prev?.[key]??(key==="when"?periods[getTime()]:null);
+    const checked=value=>Array.isArray(saved)?saved.includes(value):saved===value;
     const type=key==="when"?"radio":"checkbox";
-    return values.map(value=>`<label><input type="${type}" name="${key}" value="${value}" ${value===saved?"checked":""}><span>${key==="pain"?painLabel(value):value}</span></label>`).join("");
+    return values.map(value=>`<label><input type="${type}" name="${key}" value="${value}" ${checked(value)?"checked":""}><span>${key==="pain"?painLabel(value):value}</span></label>`).join("");
   }
   $("choices").innerHTML=`
     <fieldset id="when"><legend>Time of day</legend>
       <div class="options">${options("when",periods)}</div>
     </fieldset>
-    <fieldset id="feelings"><legend>How are you feeling?<small>Optional</small></legend>
+    <fieldset id="feelings"><legend>How are you feeling?<small>Up to 2 moods</small></legend>
       <div class="options">
         ${options("mood",["Calm","Happy","Low","Tense"])}
         ${options("pain",["None","Mild","Moderate","Severe"])}
       </div>
     </fieldset>`;
+  limitMoods();
   $("entry").showModal();
 }
 $("log").onclick=openEntry;
 $("logForm").onchange=e=>{
   $("delete").textContent="Delete";
   const input=e.target;
-  if(input.type==="checkbox"&&input.checked&&input.name!=="period") {
+  if(input.name==="mood") limitMoods();
+  if(input.name==="pain"&&input.checked) {
     for(const cb of e.currentTarget.elements.namedItem(input.name)) if(cb!==input) cb.checked=false;
   }
 };
 $("logForm").onsubmit=e=>{
   e.preventDefault();
-  const value=Object.fromEntries(new FormData(e.currentTarget));
-  value.period=$("period").checked;
-  const before=entryFor(selected);
-  entries.set(dateKey(selected),value);
+  const form=new FormData(e.currentTarget);
+  entries.set(dateKey(selected),{
+    when:form.get("when"),period:form.has("period"),mood:form.getAll("mood"),pain:form.get("pain")
+  });
   $("entry").close();
-  drawCalendar(false,true);
-  if(before && !before.period && !value.period && before.when!==value.when){
-    const start=[66.67,33.33,0][periods.indexOf(before.when)];
-    $("days").querySelector('[aria-pressed="true"] .ring').style.setProperty("--start",start);
-  }
+  drawCalendar();
 };
 $("delete").onclick=()=>{
   if($("delete").textContent==="Delete"){
@@ -202,7 +191,7 @@ $("delete").onclick=()=>{
   }
   entries.delete(dateKey(selected));
   $("entry").close();
-  drawCalendar(false);
+  drawCalendar();
 };
 function syncDate(){
   const day=localDay();
@@ -210,7 +199,7 @@ function syncDate(){
   const follow=isSame(today,selected)&&!$("entry").open;
   today=day;
   if(follow){selected=today;month=monthOf(today)}
-  drawCalendar(false);
+  drawCalendar();
 }
 document.addEventListener("visibilitychange",syncDate);
 setInterval(syncDate,60000);
