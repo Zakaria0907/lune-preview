@@ -77,7 +77,12 @@ function updateDetails(){
     if(!info.length) info.push("No entry");
   }
   $("dateInfo").textContent=info.join(" · ");
-  $("summary").textContent=[...(log?.mood??[]),painLabel(log?.pain)].filter(Boolean).join(" · ");
+  const feelings=[...(log?.mood??[]),painLabel(log?.pain)].filter(Boolean).join(" · ");
+  if(feelings){
+    const pill=document.createElement("span");
+    pill.textContent=feelings;
+    $("summary").replaceChildren(pill);
+  } else $("summary").replaceChildren();
   $("plus").toggleAttribute("hidden",Boolean(log)||future);
   $("edit").toggleAttribute("hidden",!log||future);
   $("log").querySelector("span").textContent=future?"Back to today":log?(mid.matches?"Edit log":"Edit check-in"):current?"Log today":"Log day";

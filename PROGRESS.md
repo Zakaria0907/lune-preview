@@ -9,4 +9,11 @@
 
 - Reproduced a blank month and zero dates when the previous script expected a removed guide element. The HTML now requests the script and stylesheet with the first 12 characters of each file’s SHA-256. `./check` rejects stale versions.
 - Simulated cached `139e467` assets in mobile WebKit and Chromium. Both bypassed the old URLs, showed 35 dates, and matched clean `b4279d7` screenshots. Verified navigation, sample entries, the guide and a check-in. No design or logging changes.
-- Next: verify the published preview. Already cached HTML can still reference the old URLs until refreshed. Browser simulation does not replace testing on a physical iPhone.
+
+## Floating feelings
+
+- Moved the blue feelings summary to the bottom left of the screen. It updates on date selection, clears on empty days and respects reduced motion. The log button keeps the same width across labels.
+- The old summary row moved the button by about 17 px on phones. Keeping the status outside the card and reserving space below the scrollable calendar prevents that shift and keeps controls clear on short screens.
+- Checked mobile Chromium and WebKit, including two moods with moderate pain, switching to dates without feelings and reduced motion. Logging and sample data are unchanged.
+- Kept the cache fix when integrating the preview: both URLs and file checksums now match the approved assets.
+- Next: verify the published preview with earlier asset URLs cached. Already cached HTML may need a refresh. Browser simulation does not replace testing on a physical iPhone.
