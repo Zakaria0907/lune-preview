@@ -8,8 +8,8 @@
  <meta name="description" content="A cycle calendar for logging periods, moods and pain.">
  <link rel="icon" type="image/svg+xml" href="mark.svg">
  <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
- <link rel="stylesheet" href="styles.css?v=2180ec440be8">
- <script src="calendar.js?v=a95bdd312ec9" defer></script>
+ <link rel="stylesheet" href="styles.css?v=554b77e785f5">
+ <script src="calendar.js?v=e5c077ea2759" defer></script>
 </head>
 <body>
  <div class="scene" aria-hidden="true"><img src="ribbon.png" alt="" width="852" height="1846" fetchpriority="high"></div>
@@ -58,12 +58,13 @@
   </section>
  </main>
  </div>
+ <p class="demo">Demo · resets on refresh</p>
  <div id="summary" role="status" aria-atomic="true"></div>
  <dialog id="about" aria-labelledby="guideTitle">
   <div class="sheet">
    <div class="dialog-header"><h2 id="guideTitle">Your calendar</h2><button class="close" aria-label="Close calendar guide"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
    <div class="color-note"><i class="mini"></i><span>A full red ring marks a logged period, whatever the time.</span></div>
-   <p>Tap a date to see your check-in below the calendar. You can log up to two moods and one pain level. Both are optional.</p>
+   <p>Tap a date to see your check-in below the calendar. You can log up to two moods and one pain level. Time is optional too. Tap a choice again to clear it.</p>
    <p>Hold a date and drag to select only the days you cross. Lift to pause, then hold and drag again or tap days to add or remove them. You can also start with Select days. Stay within one month and tap Mark period to save. Existing check-ins keep their details.</p>
    <p class="sample">Your check-ins stay in this tab and reset on refresh.</p>
    <button class="primary wide" id="done">Got it</button>

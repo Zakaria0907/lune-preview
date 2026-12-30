@@ -1,10 +1,14 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const localDay = (date = new Date()) => new Date(date.getFullYear(),date.getMonth(),date.getDate(),12);
-const shift = (date,n) => new Date(date.getFullYear(),date.getMonth(),date.getDate()+n,12);
-const monthOf = (date,n=0) => new Date(date.getFullYear(),date.getMonth()+n,1,12);
-const dateKey = date => Date.UTC(date.getFullYear(),date.getMonth(),date.getDate()) / 86400000;
-const format = (date,options) => date.toLocaleDateString("en-US",options);
+// Store civil days, not instants. Only the clock is read in the local timezone.
+const dayMs = 86400000;
+const localDay = (now = new Date()) => Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()) / dayMs;
+const monthOf = (day,n=0) => {
+  const date=new Date(day*dayMs);
+  return Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+n,1)/dayMs;
+};
+const weekday = day => (new Date(day*dayMs).getUTCDay()+6)%7;
+const format = (day,options) => new Date(day*dayMs).toLocaleDateString("en-US",{...options,timeZone:"UTC"});
 const full = date => format(date,{weekday:"long",year:"numeric",month:"long",day:"numeric"});
 const periods = ["Morning","Afternoon","Evening"];
 const painLabel = value => value==="None"?"No pain":value?value+" pain":"";
@@ -13,28 +17,17 @@ let picked=null, cursor;
 const entries = new Map();
 const small = matchMedia("(max-width: 540px)");
 const mid = matchMedia("(max-width: 400px)");
-const isSame = (a,b) => dateKey(a)===dateKey(b);
-const entryFor = day => entries.get(dateKey(day));
-const getTime = () => new Date().getHours()<12 ? 0 : new Date().getHours()<17 ? 1 : 2;
+let formDay;
 
-const cycleDay = day => {
-  let last;
-  for(const [key,entry] of entries){
-    if(key<=dateKey(day) && entry.period && (last==null||key>last)) last=key;
-  }
-  if(last==null) return null;
-  while(entries.get(last-1)?.period) last--;
-  return dateKey(day)-last+1;
-};
 function drawCalendar(){
-  $("month").innerHTML=format(month,{month:"long"})+"<span> "+month.getFullYear()+"</span>";
-  const start=(month.getDay()+6)%7;
-  const n=Math.ceil((start+shift(monthOf(month,1),-1).getDate())/7)*7;
-  const first=shift(month,-start);
+  $("month").innerHTML=format(month,{month:"long"})+"<span> "+format(month,{year:"numeric"})+"</span>";
+  const start=weekday(month);
+  const n=Math.ceil((start+monthOf(month,1)-month)/7)*7;
+  const first=month-start;
   const fragment=document.createDocumentFragment();
   for(let i=0;i<n;i++){
-    const date=shift(first,i),off=!isSame(monthOf(date),month),chosen=isSame(date,selected);
-    const log=off?undefined:entryFor(date), period=log?.period;
+    const date=first+i,off=monthOf(date)!==month,chosen=date===selected;
+    const log=off?undefined:entries.get(date), period=log?.period;
     const el=document.createElement("button");
     el.className="day"+(off?" off":"")+(period?" period":"")+(date>today?" future":"");
     el.type="button";
@@ -43,9 +36,10 @@ function drawCalendar(){
     const details=[log?.when?.toLowerCase(),period?"period logged":log?"check-in":""];
     el.setAttribute("aria-label",[full(date),...details].filter(Boolean).join(", "));
     el.setAttribute("aria-pressed",String(chosen));
-    if(isSame(date,today)) el.setAttribute("aria-current","date");
-    el.innerHTML=`<span class="disc">${date.getDate()}</span>`;
+    if(date===today) el.setAttribute("aria-current","date");
+    el.innerHTML=`<span class="disc">${date-monthOf(date)+1}</span>`;
     el.addEventListener("click",()=>{
+      if(!el.isConnected) return;
       if(!picked){choose(date,true);return}
       cursor=i-start;
       if(!picked.delete(cursor)) picked.add(cursor);
@@ -61,19 +55,11 @@ function drawCalendar(){
 function updateDetails(){
   if(picked) return;
   $("selectDays").disabled=month>today;
-  const current=isSame(selected,today), log=entryFor(selected), future=selected>today;
-  const cycle=cycleDay(selected);
+  const current=selected===today, log=entries.get(selected), future=selected>today;
   const label=format(selected,{month:small.matches?"short":"long",day:"numeric"});
   const name=current?"Today":format(selected,{weekday:small.matches?"short":"long"});
   $("dateTitle").textContent=name+", "+label;
-  let info=[];
-  if(future) info.push("Upcoming day");
-  else {
-    if(cycle!=null) info.push("Cycle day "+cycle);
-    if(log) info.push(log.period?"Period":log.when||"Check-in");
-    if(!info.length) info.push("No entry");
-  }
-  $("dateInfo").textContent=info.join(" · ");
+  $("dateInfo").textContent=future?"Upcoming day":!log?"No entry":log.period?"Period":log.when||"Check-in";
   const feelings=[...(log?.mood??[]),painLabel(log?.pain)].filter(Boolean).join(" · ");
   if(feelings){
     const pill=document.createElement("span");
@@ -92,14 +78,14 @@ function focusSelected(){
 function choose(date,focus=false){
   cancelGesture();
   if(picked) endSelection();
-  const change=!isSame(month,monthOf(date));
-  selected=localDay(date);
+  const change=month!==monthOf(date);
+  selected=date;
   if(change){
     month=monthOf(selected);
     drawCalendar();
   } else {
     for(const el of $("days").children){
-      const chosen=Number(el.dataset.offset)===selected.getDate()-1;
+      const chosen=Number(el.dataset.offset)===selected-month;
       el.setAttribute("aria-pressed",String(chosen));
       el.tabIndex=chosen?0:-1;
     }
@@ -109,25 +95,24 @@ function choose(date,focus=false){
 }
 function moveMonth(n,focus=false){
   const target=monthOf(month,n);
-  const number=Math.min(selected.getDate(),shift(monthOf(target,1),-1).getDate());
-  choose(shift(target,number-1),focus);
+  choose(Math.min(target+selected-month,monthOf(target,1)-1),focus);
 }
 $("today").onclick=()=>choose(today);
 $("prev").onclick=()=>moveMonth(-1);
 $("next").onclick=()=>moveMonth(1);
 $("days").addEventListener("keydown",e=>{
-  const week=((picked?shift(month,cursor):selected).getDay()+6)%7;
+  const week=weekday(picked?month+cursor:selected);
   const diff={ArrowRight:1,ArrowLeft:-1,ArrowDown:7,ArrowUp:-7,Home:-week,End:6-week};
   if(picked){
     if(!Object.hasOwn(diff,e.key)) return;
     if(validDay(cursor+diff[e.key])){cursor+=diff[e.key];preview();focusCursor()}
-  } else if(Object.hasOwn(diff,e.key)) choose(shift(selected,diff[e.key]),true);
+  } else if(Object.hasOwn(diff,e.key)) choose(selected+diff[e.key],true);
   else if(e.key==="PageUp"||e.key==="PageDown") moveMonth(e.key==="PageUp"?-1:1,true);
   else return;
   e.preventDefault();
 });
 // Offsets are zero-based within the visible month. Only Mark period writes entries.
-const validDay = offset => offset>=0 && shift(month,offset)<monthOf(month,1) && shift(month,offset)<=today;
+const validDay = offset => offset>=0 && month+offset<monthOf(month,1) && month+offset<=today;
 const offsetOf = el => Number(el?.closest('.day')?.dataset.offset);
 function preview(){
   const count=picked.size;
@@ -161,16 +146,17 @@ function focusCursor(){
 }
 $("selectDays").onclick=()=>{
   if(picked){endSelection();return}
+  if(month>today) return;
   picked=new Set();
-  cursor=selected>today?today.getDate()-1:selected.getDate()-1;
+  cursor=selected>today?today-month:selected-month;
   preview();
   focusCursor();
 };
 $("mark").onclick=()=>{
   if(!picked?.size || dragging) return;
   for(const offset of picked){
-    selected=shift(month,offset);
-    entries.set(dateKey(selected),{...entryFor(selected),period:true});
+    selected=month+offset;
+    entries.set(selected,{...entries.get(selected),period:true});
   }
   endSelection();
   focusSelected();
@@ -270,20 +256,20 @@ function limitMoods(){
 }
 function openEntry(){
   if(selected>today){choose(today);return}
-  const prev=entryFor(selected);
-  $("logDate").textContent=full(selected);
+  formDay=selected;
+  const prev=entries.get(formDay);
+  $("logDate").textContent=full(formDay);
   $("logTitle").textContent=prev?"Edit check-in":"Daily check-in";
   $("delete").hidden=!prev;
   $("delete").textContent="Delete";
   $("period").checked=Boolean(prev?.period);
   function options(key,values){
-    const saved=prev?.[key]??(!prev&&key==="when"?periods[getTime()]:null);
+    const saved=prev?.[key];
     const checked=value=>Array.isArray(saved)?saved.includes(value):saved===value;
-    const type=key==="when"?"radio":"checkbox";
-    return values.map(value=>`<label><input type="${type}" name="${key}" value="${value}" ${checked(value)?"checked":""}><span>${key==="pain"?painLabel(value):value}</span></label>`).join("");
+    return values.map(value=>`<label><input type="checkbox" name="${key}" value="${value}" ${checked(value)?"checked":""}><span>${key==="pain"?painLabel(value):value}</span></label>`).join("");
   }
   $("choices").innerHTML=`
-    <fieldset id="when"><legend>Time of day</legend>
+    <fieldset id="when"><legend>Time of day<small>Optional</small></legend>
       <div class="options">${options("when",periods)}</div>
     </fieldset>
     <fieldset id="feelings"><legend>How are you feeling?<small>Up to 2 moods</small></legend>
@@ -293,22 +279,30 @@ function openEntry(){
       </div>
     </fieldset>`;
   limitMoods();
+  updateSave();
   $("entry").showModal();
+}
+function updateSave(){
+  const future=formDay>today;
+  $("logForm").querySelector("[type=submit]").disabled=future||!$("logForm").querySelector(":checked");
+  $("logForm").querySelector(".sample").textContent=future?"This date is now in the future. You can’t save it yet.":"Preview only. Changes reset on refresh.";
 }
 $("log").onclick=openEntry;
 $("logForm").onchange=e=>{
   $("delete").textContent="Delete";
   const input=e.target;
   if(input.name==="mood") limitMoods();
-  if(input.name==="pain"&&input.checked) {
+  if((input.name==="pain"||input.name==="when")&&input.checked) {
     for(const cb of e.currentTarget.elements.namedItem(input.name)) if(cb!==input) cb.checked=false;
   }
+  updateSave();
 };
 $("logForm").onsubmit=e=>{
   e.preventDefault();
+  syncDate();
   const form=new FormData(e.currentTarget);
-  if(form.keys().next().done) entries.delete(dateKey(selected));
-  else entries.set(dateKey(selected),{
+  if(formDay>today || form.keys().next().done) return;
+  entries.set(formDay,{
     when:form.get("when"),period:form.has("period"),mood:form.getAll("mood"),pain:form.get("pain")
   });
   $("entry").close();
@@ -318,17 +312,18 @@ $("delete").onclick=()=>{
   if($("delete").textContent==="Delete"){
     $("delete").textContent="Confirm delete";return;
   }
-  entries.delete(dateKey(selected));
+  entries.delete(formDay);
   $("entry").close();
   drawCalendar();
 };
 function syncDate(){
   const day=localDay();
-  if(isSame(day,today))return;
+  if(day===today)return;
   cancelGesture();
   if(picked) endSelection();
-  const follow=isSame(today,selected)&&!$("entry").open;
+  const follow=today===selected&&!$("entry").open;
   today=day;
+  if($("entry").open) updateSave();
   if(follow){selected=today;month=monthOf(today)}
   drawCalendar();
 }
@@ -336,7 +331,17 @@ document.addEventListener("visibilitychange",()=>{
   if(document.hidden) cancelGesture();
   syncDate();
 });
-setInterval(syncDate,60000);
+window.addEventListener("focus",syncDate);
+window.addEventListener("pageshow",syncDate);
+for(const event of ["pointerdown","keydown","click"]) document.addEventListener(event,syncDate,true);
+// Check for timezone changes each minute, waking earlier at local midnight.
+function watchDate(){
+  syncDate();
+  const now=new Date();
+  const midnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+  setTimeout(watchDate,Math.min(60000,midnight-now));
+}
+watchDate();
 small.addEventListener("change",updateDetails);
 mid.addEventListener("change",updateDetails);
 drawCalendar();
