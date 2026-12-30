@@ -71,3 +71,11 @@
 - Block Enter repeats on the cover and after a cover press restores focus. A fresh Enter resets the guard even if keyup was missed. Updated the script version and integrity hashes.
 - `./check` and the cover fixture passed. In all four browser/motion combinations, native repeats left Delete unarmed, did not save, and did not reveal after another pagehide. Fresh Enter still worked.
 - Next: independent review and release checks. No publication or physical device test.
+
+## Warm returns and idle privacy
+
+- The old cover stayed off on focus, visible or pageshow alone. Conceal synchronously on either side of a window, visibility or page switch. Focus between controls stays inside the draft. Switching to browser controls can also cover the page.
+- Cover after five idle minutes, renewing on interaction. Check elapsed time before actions too: a delayed timer must not let a tap save or delete. Keep the sheet, interrupt reveals and cancel active drags. Leave passive touchstart and wheel defaults alone; attempting to cancel touchstart produced a Chromium warning.
+- Native Escape before any interaction bypassed the cancel handler in both engines because the event was not cancelable. Disabled native dismissal on the cover only; sheets still support Escape.
+- `./check` and all three fixtures passed at 320, 375 and 390 px in WebKit and Chromium. Simulated switches and clock checks covered 4:59, activity reset, 5:00 and delayed inputs. Native input checks covered draft safety, held Enter and drag interruption. Escape dismissals on launch went from 24/24 to 0/24 per engine.
+- Next: try short Home and app switches on an iPhone, including during reveal and over a draft. A web page cannot guarantee the switcher snapshot or react to an unreported switch. Nothing published.

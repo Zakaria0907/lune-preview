@@ -223,7 +223,6 @@ document.addEventListener("pointerdown",e=>{
 window.addEventListener("pointermove",e=>{if(e.pointerType!=="touch") move(e)});
 window.addEventListener("pointerup",e=>{if(e.pointerType!=="touch") release(e)});
 window.addEventListener("pointercancel",e=>{if(e.pointerType!=="touch") cancelGesture()});
-window.addEventListener("blur",cancelGesture);
 calendar.addEventListener("click",e=>{
   if(suppressClick && e.detail) e.stopPropagation();
 },true);
@@ -327,13 +326,7 @@ function syncDate(){
   if(follow){selected=today;month=monthOf(today)}
   drawCalendar();
 }
-document.addEventListener("visibilitychange",()=>{
-  if(document.hidden) conceal();
-  syncDate();
-});
-window.addEventListener("focus",syncDate);
-window.addEventListener("pageshow",syncDate);
-for(const event of ["pointerdown","keydown","click"]) document.addEventListener(event,syncDate,true);
+
 // Check for timezone changes each minute, waking earlier at local midnight.
 function watchDate(){
   syncDate();
@@ -348,16 +341,48 @@ drawCalendar();
 
 // Stack above any open sheet without closing it or discarding its draft.
 const cover=$("cover");
-let reveal;
+const idleMs=5*60*1000;
+let reveal, idleTimer, deadline, coverPress, coverEnter;
+function renewIdle(){
+  deadline=Date.now()+idleMs;
+  clearTimeout(idleTimer);
+  idleTimer=setTimeout(conceal,idleMs);
+}
 function conceal(){
+  clearTimeout(idleTimer);
+  coverPress=false;
+  coverEnter=true;
   cancelGesture();
   $("reveal").classList.remove("keyboard");
   reveal?.cancel();
   reveal=null;
   if(!cover.open) cover.showModal();
 }
+// Either half of a switch may be missing. Don't capture focus changes inside sheets.
+function onSwitch(){
+  conceal();
+  syncDate();
+}
+document.addEventListener("visibilitychange",onSwitch);
+for(const event of ["blur","focus","pagehide","pageshow"]) window.addEventListener(event,onSwitch);
+
+// A suspended timer can run after the first input. Never let that input act below the cover.
+function activity(e){
+  if(e.type==="pointermove" && !e.buttons) return;
+  if(!cover.open){
+    if(Date.now()>=deadline) conceal();
+    else renewIdle();
+  }
+  if(cover.open && !cover.contains(e.target)){
+    // Document touchstart and wheel listeners are passive by default.
+    if(e.cancelable && e.type!=="touchstart" && e.type!=="wheel") e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+}
+for(const event of ["pointerdown","pointermove","pointerup","touchstart","touchend","wheel","keydown","click","submit"])
+  document.addEventListener(event,activity,true);
+for(const event of ["pointerdown","keydown","click"]) document.addEventListener(event,syncDate,true);
 // Enter can keep repeating after the dialog restores focus to a form button.
-let coverEnter=false;
 document.addEventListener("keydown",e=>{
   if(e.key!=="Enter") return;
   if(!e.repeat) coverEnter=cover.open;
@@ -365,18 +390,20 @@ document.addEventListener("keydown",e=>{
 });
 cover.onkeydown=e=>{if(e.key==="Tab") $("reveal").classList.add("keyboard")};
 cover.oncancel=e=>e.preventDefault();
-$("reveal").onclick=()=>{
-  if(reveal) return;
+$("reveal").onpointerdown=()=>{coverPress=true};
+$("reveal").onclick=e=>{
+  if(reveal || !cover.open || (e.detail && !coverPress)) return;
+  renewIdle();
   if(matchMedia("(prefers-reduced-motion: reduce)").matches){cover.close();return}
   reveal=cover.animate([{opacity:1},{opacity:0}],{
     duration:900,easing:"cubic-bezier(.19,1,.22,1)"
   });
   reveal.onfinish=e=>{
     if(e.target!==reveal) return;
+    if(Date.now()>=deadline){conceal();return}
     reveal=null;
     cover.close();
   };
 };
-window.addEventListener("pagehide",conceal);
 document.body.hidden=false;
 conceal();
