@@ -162,7 +162,7 @@ $("mark").onclick=()=>{
   focusSelected();
 };
 document.addEventListener("keydown",e=>{
-  if(e.key!=="Escape" || $("about").open) return;
+  if(cover.open || e.key!=="Escape" || $("about").open) return;
   if(down) suppressClick=true;
   if(picked){endSelection();focusSelected()}
   else cancelGesture();
@@ -246,7 +246,7 @@ calendar.addEventListener("touchend",e=>{
 },{passive:false});
 $("guide").onclick=()=>$("about").showModal();
 $("done").onclick=()=>$("about").close();
-for(const dialog of document.querySelectorAll("dialog")){
+for(const dialog of [$("about"),$("entry")]){
   dialog.querySelector(".close").onclick=()=>dialog.close();
   dialog.addEventListener("click",e=>{if(e.target===dialog) dialog.close()});
 }
@@ -328,7 +328,7 @@ function syncDate(){
   drawCalendar();
 }
 document.addEventListener("visibilitychange",()=>{
-  if(document.hidden) cancelGesture();
+  if(document.hidden) conceal();
   syncDate();
 });
 window.addEventListener("focus",syncDate);
@@ -345,3 +345,31 @@ watchDate();
 small.addEventListener("change",updateDetails);
 mid.addEventListener("change",updateDetails);
 drawCalendar();
+
+// Stack above any open sheet without closing it or discarding its draft.
+const cover=$("cover");
+let reveal;
+function conceal(){
+  cancelGesture();
+  $("reveal").classList.remove("keyboard");
+  reveal?.cancel();
+  reveal=null;
+  if(!cover.open) cover.showModal();
+}
+cover.onkeydown=e=>{if(e.key==="Tab") $("reveal").classList.add("keyboard")};
+cover.oncancel=e=>e.preventDefault();
+$("reveal").onclick=()=>{
+  if(reveal) return;
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches){cover.close();return}
+  reveal=cover.animate([{opacity:1},{opacity:0}],{
+    duration:900,easing:"cubic-bezier(.19,1,.22,1)"
+  });
+  reveal.onfinish=e=>{
+    if(e.target!==reveal) return;
+    reveal=null;
+    cover.close();
+  };
+};
+window.addEventListener("pagehide",conceal);
+document.body.hidden=false;
+conceal();

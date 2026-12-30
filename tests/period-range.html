@@ -10,6 +10,8 @@ const result=document.querySelector('output');
 window.onload=async()=>{
   const doc=document.querySelector('iframe').contentDocument;
   const find=selector=>doc.querySelector(selector);
+  find("#reveal").click();
+  if(find("#cover").open) await new Promise(resolve=>find("#cover").onclose=resolve);
   const day=n=>find(`[data-offset="${n-1}"]`);
   const dates=selector=>Array.from(doc.querySelectorAll(selector),el=>el.textContent).join();
   function assert(ok,message){

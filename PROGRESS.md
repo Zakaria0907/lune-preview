@@ -57,3 +57,10 @@
 - Replaced the card with a full-screen frosted ribbon and two hairlines around the date grid. Cropped the same artwork beside Loon. Paired the date with the period key and centered both actions below them. No calendar logic changed.
 - Added action alignment and stability assertions to the period fixture. Both browser fixtures and a 12-month layout sweep passed in WebKit and Chromium at 320, 375, 390 and 1366 px. The first layout probe measured the hidden feelings summary during selection; corrected the probe to ignore its empty rectangle.
 - Next: local screenshot review. No publication or physical device test. The compact guide still scrolls.
+
+## Tap to Loon
+
+- Added an opaque launch and return cover using original locally rendered pearl.webp and Inter. A full-screen native button reveals the calendar; reduced motion skips the drift and fade. The modal stacks above open sheets without clearing drafts. Visual discretion only, not authentication or guaranteed app-switcher masking.
+- The first preview showed a focus ring from modal autofocus. Kept the ring for keyboard navigation instead. Updated the asset list, hashes and browser fixtures.
+- ./check and all three fixtures passed in Chromium and WebKit at 320, 375 and 390 px. Simulated lifecycle, tap and keyboard checks also passed at 1366 px. Chromium 390 px calendar screenshot matched the previous one byte for byte. No physical device test.
+- Next: review locally and try switching apps on an iPhone before release. Nothing published.
