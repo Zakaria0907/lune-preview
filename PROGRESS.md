@@ -17,3 +17,17 @@
 - Checked mobile Chromium and WebKit, including two moods with moderate pain, switching to dates without feelings and reduced motion. Logging and sample data are unchanged.
 - Kept the cache fix when integrating the preview: both URLs and file checksums now match the approved assets.
 - Next: verify the published preview with earlier asset URLs cached. Already cached HTML may need a refresh. Browser simulation does not replace testing on a physical iPhone.
+
+## Empty calendar and stable check-in actions
+
+- Removed the example diary. The preview starts empty with today selected. Check-ins stay in the tab until refresh, as explained in the guide.
+- Reproduced Save shifting by 60 px on confirmation at 390 px and wrapping at 320 px because Delete grew with its label. Delete now takes 45% of the action row. Save fills the remaining space or the full row for a new entry.
+- Verified five empty months on load and reload, manual logging and editing, cancellation, and two-step deletion in Chromium and WebKit at 320, 375, 390 and 1280 px. Both buttons and the dialog kept identical bounds through confirmation. The first WebKit desktop measurement stopped on a canceled animation; reran using settled animations.
+- Next: review the local preview before publishing.
+
+## Select period days
+
+- Hold a day for 400 ms and drag in either direction, or use Select days and pick both ends. Dashed red rings preview the inclusive range. Only Mark period saves; Cancel and Escape discard it. Selection stays within the visible month through today.
+- Range marking keeps existing times, moods and pain. Previously empty days get only a period mark, without a guessed time. Nothing persists across refresh. The guide and cache versions are updated.
+- Serve the repository root locally and open `/tests/period-range.html` to run the browser regression test. It passed in Chromium and WebKit. Mobile emulation at 320, 375 and 390 px covered drag, tap and keyboard selection, editing and reload. The first button check measured the pressed scale; settled Delete, Confirm delete and Save bounds matched.
+- Chromium touch emulation covered scrolling, month swipe, reversing across weeks, touch cancellation and a second finger. WebKit touch movement was synthetic. Next: review locally and try the gestures on a physical iPhone before publishing.

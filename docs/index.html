@@ -8,8 +8,8 @@
  <meta name="description" content="A cycle calendar for logging periods, moods and pain.">
  <link rel="icon" type="image/svg+xml" href="mark.svg">
  <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
- <link rel="stylesheet" href="styles.css?v=265950338c41">
- <script src="calendar.js?v=ea4018bccbe2" defer></script>
+ <link rel="stylesheet" href="styles.css?v=eca54d4f9f86">
+ <script src="calendar.js?v=a73fea403368" defer></script>
 </head>
 <body>
  <div class="scene" aria-hidden="true"><img src="ribbon.png" alt="" width="852" height="1846" fetchpriority="high"></div>
@@ -37,6 +37,7 @@
    </div>
    <div class="key">
     <span><i class="mini"></i>Period</span>
+    <button id="selectDays">Select days</button>
    </div>
    <div class="details">
     <div role="status" aria-atomic="true" id="selection"><h2 id="dateTitle"></h2><div id="dateInfo"></div></div>
@@ -45,6 +46,7 @@
      <svg aria-hidden="true" class="icon" viewBox="0 0 24 24" id="edit" hidden><path d="m15 5 4 4M4 20l4.5-1L20 7.5a2.8 2.8 0 0 0-4-4L4.9 14.7Z"/></svg>
      <span>Log today</span>
     </button>
+    <button class="primary" id="mark" hidden>Mark period</button>
    </div>
   </section>
  </main>
@@ -55,7 +57,8 @@
    <div class="dialog-header"><h2 id="guideTitle">Your calendar</h2><button class="close" aria-label="Close calendar guide"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
    <div class="color-note"><i class="mini"></i><span>A full red ring marks a logged period, whatever the time.</span></div>
    <p>Tap a date to see your check-in below the calendar. You can log up to two moods and one pain level. Both are optional.</p>
-   <p class="sample">This preview uses sample entries. Your edits stay in this tab and reset on refresh.</p>
+   <p>Hold and drag across dates, or tap Select days and choose both ends within one month. Tap Mark period to save the highlighted days. Existing check-ins keep their details.</p>
+   <p class="sample">Your check-ins stay in this tab and reset on refresh.</p>
    <button class="primary wide" id="done">Got it</button>
   </div>
  </dialog>

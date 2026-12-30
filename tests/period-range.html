@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Period range test</title>
+<link rel="icon" href="../docs/mark.svg">
+<!-- Serve the repository root locally and open /tests/period-range.html. -->
+<output>Running…</output>
+<iframe src="../docs/" width="390" height="844" title="Calendar under test"></iframe>
+<script>
+const result=document.querySelector('output');
+window.onload=async()=>{
+  const doc=document.querySelector('iframe').contentDocument;
+  const find=selector=>doc.querySelector(selector);
+  const day=n=>find(`[data-offset="${n-1}"]`);
+  const dates=selector=>Array.from(doc.querySelectorAll(selector),el=>el.textContent).join();
+  function assert(ok,message){
+    if(!ok){result.textContent='FAIL: '+message;throw Error(message)}
+  }
+  function pointer(type,n){
+    const {x,y,width,height}=day(n).getBoundingClientRect();
+    day(n).dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:'mouse',isPrimary:true,
+      clientX:x+width/2,clientY:y+height/2}));
+  }
+  await doc.fonts.ready;
+  find('#prev').click(); // All dates in the previous month are eligible.
+  day(10).click();
+  find('#log').click();
+  const details=['Evening','Calm','Happy','Moderate'];
+  for(const value of details) find(`[value="${value}"]`).click();
+  find('[type=submit]').click();
+  pointer('pointerdown',15);
+  await new Promise(resolve=>setTimeout(resolve,450));
+  pointer('pointermove',8);
+  pointer('pointerup',8);
+  assert(dates('.day[aria-pressed=true]')==='8,9,10,11,12,13,14,15','reverse drag');
+  assert(!dates('.period'),'release must not save');
+  find('#selectDays').click();
+  assert(!dates('.period') && find('#mark').hidden,'cancel');
+  find('#selectDays').click();
+  day(8).click();
+  day(12).click();
+  find('#mark').click();
+  assert(dates('.period')==='8,9,10,11,12','only the confirmed range');
+  find('#log').click();
+  assert(!find('#choices input:checked'),'no invented details');
+  find('#entry .close').click();
+  day(10).click();
+  find('#log').click();
+  assert(details.every(value=>find(`[value="${value}"]`).checked),'existing details');
+  result.textContent='PASS';
+};
+</script>
