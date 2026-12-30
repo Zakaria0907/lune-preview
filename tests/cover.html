@@ -13,8 +13,14 @@ window.onload=async()=>{
   function assert(ok,message){
     if(!ok){result.textContent='FAIL: '+message;throw Error(message)}
   }
-  async function enter(){
-    find('#reveal').click();
+  // Synthetic keydowns need an explicit button activation unless canceled.
+  function pressEnter(repeat=false){
+    const button=win.document.activeElement;
+    const event=new win.KeyboardEvent('keydown',{key:'Enter',repeat,bubbles:true,cancelable:true});
+    if(button.dispatchEvent(event)) button.click();
+  }
+  async function enter(activate=()=>find('#reveal').click()){
+    activate();
     if(cover.open) await new Promise(resolve=>cover.onclose=resolve);
   }
   assert(cover.matches(':modal'),'covered on launch');
@@ -29,6 +35,17 @@ window.onload=async()=>{
   assert(cover.open && !cover.getAnimations().length,'hide interrupts reveal');
   await enter();
   assert(find('#entry').open && find('[value=Morning]').checked,'draft preserved');
+  find('[type=submit]').click();
+  find('#log').click();
+  find('#delete').focus();
+  win.dispatchEvent(new Event('pagehide'));
+  await enter(pressEnter);
+  assert(win.document.activeElement===find('#delete'),'focus restored to Delete');
+  pressEnter(true);
+  pressEnter(true);
+  assert(find('#entry').open && find('#delete').textContent==='Delete','held Enter cannot confirm or delete');
+  pressEnter();
+  assert(find('#delete').textContent==='Confirm delete','fresh Enter works without keyup');
   result.textContent='PASS';
 };
 </script>

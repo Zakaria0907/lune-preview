@@ -64,3 +64,10 @@
 - The first preview showed a focus ring from modal autofocus. Kept the ring for keyboard navigation instead. Updated the asset list, hashes and browser fixtures.
 - ./check and all three fixtures passed in Chromium and WebKit at 320, 375 and 390 px. Simulated lifecycle, tap and keyboard checks also passed at 1366 px. Chromium 390 px calendar screenshot matched the previous one byte for byte. No physical device test.
 - Next: review locally and try switching apps on an iPhone before release. Nothing published.
+
+## Held Enter on the cover
+
+- Before the fix, the cover fixture failed and native Enter repeats erased the fictional Morning entry after focus returned to Delete. Reproduced in Playwright WebKit and Chromium, with normal and reduced motion.
+- Block Enter repeats on the cover and after a cover press restores focus. A fresh Enter resets the guard even if keyup was missed. Updated the script version and integrity hashes.
+- `./check` and the cover fixture passed. In all four browser/motion combinations, native repeats left Delete unarmed, did not save, and did not reveal after another pagehide. Fresh Enter still worked.
+- Next: independent review and release checks. No publication or physical device test.

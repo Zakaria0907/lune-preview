@@ -356,6 +356,13 @@ function conceal(){
   reveal=null;
   if(!cover.open) cover.showModal();
 }
+// Enter can keep repeating after the dialog restores focus to a form button.
+let coverEnter=false;
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Enter") return;
+  if(!e.repeat) coverEnter=cover.open;
+  else if(cover.open || coverEnter) e.preventDefault();
+});
 cover.onkeydown=e=>{if(e.key==="Tab") $("reveal").classList.add("keyboard")};
 cover.oncancel=e=>e.preventDefault();
 $("reveal").onclick=()=>{
