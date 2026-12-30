@@ -79,3 +79,10 @@
 - Native Escape before any interaction bypassed the cancel handler in both engines because the event was not cancelable. Disabled native dismissal on the cover only; sheets still support Escape.
 - `./check` and all three fixtures passed at 320, 375 and 390 px in WebKit and Chromium. Simulated switches and clock checks covered 4:59, activity reset, 5:00 and delayed inputs. Native input checks covered draft safety, held Enter and drag interruption. Escape dismissals on launch went from 24/24 to 0/24 per engine.
 - Next: try short Home and app switches on an iPhone, including during reveal and over a draft. A web page cannot guarantee the switcher snapshot or react to an unreported switch. Nothing published.
+
+## Loom with return and idle cover
+
+- Renamed the calendar wordmark, tab title and cover (“tap to loom”) and the cover fixture title. Kept the privacy script, native dismissal setting, artwork and URL unchanged. Setup documentation stays separate.
+- `./check` and all three fixtures passed in mobile WebKit and Chromium at 320, 375 and 390 px. Verified the cover, tap, empty calendar and simulated focus return. At 390 px the simulated idle timer kept the calendar visible at 4:59 and covered it at 5:00.
+- The first probe requested a missing Chromium headless shell and shared a simulated clock with the WebKit gesture test, which failed its hold check. Using the installed Chromium channel and isolating the idle clock fixed the probe without changing the app or fixtures.
+- Next: review the local previews and test real iPhone returns and switcher snapshots. Nothing published.
