@@ -16,19 +16,6 @@ const isSame = (a,b) => dateKey(a)===dateKey(b);
 const entryFor = day => entries.get(dateKey(day));
 const getTime = () => new Date().getHours()<12 ? 0 : new Date().getHours()<17 ? 1 : 2;
 
-// A small, fictional diary. Nothing is persisted or sent off the page.
-const sample = [0,3,0,2,1,0,0,3,2,0,1,0,2,3,0,1,0,2,3,3,1,2,0,3,0,2,0,3,1,0];
-for(let i=1;i<=110;i++){
-  const offset=(21-i+120)%30, period=offset<5;
-  const moment=period ? [2,3,3,1,2][offset] : sample[i%30];
-  if(!moment) continue;
-  entries.set(dateKey(shift(today,-i)),{
-    when:periods[moment-1],
-    period,
-    mood:[period&&offset===1?"Calm":["Happy","Calm","","Low","","Calm"][i%6]].filter(Boolean),
-    pain:period&&offset===1?"Mild":""
-  });
-}
 const cycleDay = day => {
   let last;
   for(const [key,entry] of entries){

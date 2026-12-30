@@ -113,9 +113,9 @@ legend small{font-size:.83rem;color:var(--muted);font-weight:415;margin-left:6px
 .period-toggle span:after{content:"";width:44px;height:26px;border-radius:20px;background:radial-gradient(circle at 13px center,white 9.5px,transparent 10.5px),#a6adbf}
 .period-toggle input:checked+span:after{background:radial-gradient(circle at 31px center,white 9.5px,transparent 10.5px),var(--red)}
 #when input:checked+span{background:var(--ink);color:white;box-shadow:none}
-.form-actions{gap:20px}
-.form-actions .wide{flex:1}
-#delete{color:#a13855;font-size:.93rem;font-weight:540;padding-left:4px}
+.form-actions{gap:10px}
+.form-actions .wide{flex:1;padding:0}
+#delete{flex:0 0 45%;color:#a13855;font-size:.93rem;font-weight:540}
 @media(max-width:1000px){
   .scene img{width:max(84vw, 680px);transform:translate(-50%,-48%) rotate(21deg)}
   .branding{padding:20px 30px}

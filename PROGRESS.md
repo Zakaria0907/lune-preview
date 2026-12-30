@@ -17,3 +17,10 @@
 - Checked mobile Chromium and WebKit, including two moods with moderate pain, switching to dates without feelings and reduced motion. Logging and sample data are unchanged.
 - Kept the cache fix when integrating the preview: both URLs and file checksums now match the approved assets.
 - Next: verify the published preview with earlier asset URLs cached. Already cached HTML may need a refresh. Browser simulation does not replace testing on a physical iPhone.
+
+## Empty calendar and stable check-in actions
+
+- Removed the example diary. The preview starts empty with today selected. Check-ins stay in the tab until refresh, as explained in the guide.
+- Reproduced Save shifting by 60 px on confirmation at 390 px and wrapping at 320 px because Delete grew with its label. Delete now takes 45% of the action row. Save fills the remaining space or the full row for a new entry.
+- Verified five empty months on load and reload, manual logging and editing, cancellation, and two-step deletion in Chromium and WebKit at 320, 375, 390 and 1280 px. Both buttons and the dialog kept identical bounds through confirmation. The first WebKit desktop measurement stopped on a canceled animation; reran using settled animations.
+- Next: review the local preview before publishing.
