@@ -51,3 +51,9 @@
 - Replaced nine inline icons with [Tabler Icons v3.34.1 outline paths](https://github.com/tabler/tabler-icons/tree/v3.34.1/icons/outline): `info-circle`, `chevron-left`, `chevron-right`, `copy-check`, `x` (three uses), `plus` and `pencil`. The full MIT notice is in `index.html`. Kept the existing CSS, button labels, brand mark and period indicators. No extra files or requests.
 - `./check` and both browser fixtures passed in headless mobile WebKit and Chromium at 320 and 390 px. Reviewed the calendar, guide, selection, check-in and edit states. At 320 × 568 the guide needs scrolling to see Got it; the top close button remains visible.
 - Next: review locally before publishing. No physical device test.
+
+## Full-screen glass calendar
+
+- Replaced the card with a full-screen frosted ribbon and two hairlines around the date grid. Cropped the same artwork beside Loon. Paired the date with the period key and centered both actions below them. No calendar logic changed.
+- Added action alignment and stability assertions to the period fixture. Both browser fixtures and a 12-month layout sweep passed in WebKit and Chromium at 320, 375, 390 and 1366 px. The first layout probe measured the hidden feelings summary during selection; corrected the probe to ignore its empty rectangle.
+- Next: local screenshot review. No publication or physical device test. The compact guide still scrolls.

@@ -20,6 +20,12 @@ window.onload=async()=>{
     day(n).dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:'mouse',isPrimary:true,
       clientX:x+width/2,clientY:y+height/2}));
   }
+  function actionRow(primary){
+    const a=find(primary).getBoundingClientRect(), b=find('#selectDays').getBoundingClientRect();
+    assert(a.top===b.top && a.height===b.height && a.right<b.left,'aligned action row');
+    assert(Math.abs(a.left+b.right-doc.documentElement.clientWidth)<1,'centered actions');
+    return a.top;
+  }
   await doc.fonts.ready;
   find('#prev').click(); // All dates in the previous month are eligible.
   day(10).click();
@@ -27,6 +33,7 @@ window.onload=async()=>{
   const details=['Evening','Calm','Happy','Moderate'];
   for(const value of details) find(`[value="${value}"]`).click();
   find('[type=submit]').click();
+  const editTop=actionRow('#log');
   const hold=()=>new Promise(resolve=>setTimeout(resolve,450));
   const picks=()=>dates('.day[aria-pressed=true]');
   pointer('pointerdown',8);
@@ -36,6 +43,7 @@ window.onload=async()=>{
   pointer('pointerup',8);
   assert(picks()==='8,15,22','paint and retrace one column');
   assert(!dates('.period'),'release must not save');
+  assert(actionRow('#mark')===editTop,'selection keeps actions in place');
   pointer('pointerdown',10);
   await hold();
   pointer('pointerup',17);
