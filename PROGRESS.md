@@ -45,3 +45,9 @@
 - Time starts blank and tapping it again clears it. Save requires an explicit choice (including No pain); clearing the last choice never deletes an entry. Delete still requires confirmation. Removed cycle-day inference and kept a fixed “Demo · resets on refresh” notice during selection.
 - Serve the repository root locally and open `/tests/check-ins.html` and `/tests/period-range.html`. Both passed in WebKit and Chromium. Mobile checks passed at 320, 375 and 390 px, including Toronto midnight, reload and selection. Tightened compact spacing after the notice clipped the actions at 320 × 568. The first live timezone test conflicted with Playwright’s timezone override; using a single Chromium CDP session for both Paris and London passed.
 - Next: review the local phone preview and try gestures on a physical phone before publishing. No storage or publication changes.
+
+## Tabler interface icons
+
+- Replaced nine inline icons with [Tabler Icons v3.34.1 outline paths](https://github.com/tabler/tabler-icons/tree/v3.34.1/icons/outline): `info-circle`, `chevron-left`, `chevron-right`, `copy-check`, `x` (three uses), `plus` and `pencil`. The full MIT notice is in `index.html`. Kept the existing CSS, button labels, brand mark and period indicators. No extra files or requests.
+- `./check` and both browser fixtures passed in headless mobile WebKit and Chromium at 320 and 390 px. Reviewed the calendar, guide, selection, check-in and edit states. At 320 × 568 the guide needs scrolling to see Got it; the top close button remains visible.
+- Next: review locally before publishing. No physical device test.
