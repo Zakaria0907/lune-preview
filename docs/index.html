@@ -8,8 +8,8 @@
  <meta name="description" content="A cycle calendar for logging periods, moods and pain.">
  <link rel="icon" type="image/svg+xml" href="mark.svg">
  <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
- <link rel="stylesheet" href="styles.css?v=eca54d4f9f86">
- <script src="calendar.js?v=a73fea403368" defer></script>
+ <link rel="stylesheet" href="styles.css?v=2180ec440be8">
+ <script src="calendar.js?v=a95bdd312ec9" defer></script>
 </head>
 <body>
  <div class="scene" aria-hidden="true"><img src="ribbon.png" alt="" width="852" height="1846" fetchpriority="high"></div>
@@ -37,7 +37,14 @@
    </div>
    <div class="key">
     <span><i class="mini"></i>Period</span>
-    <button id="selectDays">Select days</button>
+    <button class="frosted" id="selectDays">
+     <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M5 17H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v1"/>
+      <rect x="7" y="7" width="15" height="15" rx="3"/><path d="m11 14.5 2.5 2.5 4.5-5"/>
+     </svg>
+     <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+     <span>Select days</span>
+    </button>
    </div>
    <div class="details">
     <div role="status" aria-atomic="true" id="selection"><h2 id="dateTitle"></h2><div id="dateInfo"></div></div>
@@ -57,7 +64,7 @@
    <div class="dialog-header"><h2 id="guideTitle">Your calendar</h2><button class="close" aria-label="Close calendar guide"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
    <div class="color-note"><i class="mini"></i><span>A full red ring marks a logged period, whatever the time.</span></div>
    <p>Tap a date to see your check-in below the calendar. You can log up to two moods and one pain level. Both are optional.</p>
-   <p>Hold and drag across dates, or tap Select days and choose both ends within one month. Tap Mark period to save the highlighted days. Existing check-ins keep their details.</p>
+   <p>Hold a date and drag to select only the days you cross. Lift to pause, then hold and drag again or tap days to add or remove them. You can also start with Select days. Stay within one month and tap Mark period to save. Existing check-ins keep their details.</p>
    <p class="sample">Your check-ins stay in this tab and reset on refresh.</p>
    <button class="primary wide" id="done">Got it</button>
   </div>

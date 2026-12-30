@@ -9,7 +9,7 @@ const full = date => format(date,{weekday:"long",year:"numeric",month:"long",day
 const periods = ["Morning","Afternoon","Evening"];
 const painLabel = value => value==="None"?"No pain":value?value+" pain":"";
 let today=localDay(), selected=today, month=monthOf(today);
-let range=null, cursor;
+let picked=null, cursor;
 const entries = new Map();
 const small = matchMedia("(max-width: 540px)");
 const mid = matchMedia("(max-width: 400px)");
@@ -46,10 +46,10 @@ function drawCalendar(){
     if(isSame(date,today)) el.setAttribute("aria-current","date");
     el.innerHTML=`<span class="disc">${date.getDate()}</span>`;
     el.addEventListener("click",()=>{
-      if(!range){choose(date,true);return}
+      if(!picked){choose(date,true);return}
       cursor=i-start;
-      if(range.start==null || range.end!=null) preview(cursor);
-      else preview(range.start,cursor);
+      if(!picked.delete(cursor)) picked.add(cursor);
+      preview();
       focusCursor();
     });
     fragment.append(el);
@@ -59,7 +59,7 @@ function drawCalendar(){
   updateDetails();
 }
 function updateDetails(){
-  if(range) return;
+  if(picked) return;
   $("selectDays").disabled=month>today;
   const current=isSame(selected,today), log=entryFor(selected), future=selected>today;
   const cycle=cycleDay(selected);
@@ -91,7 +91,7 @@ function focusSelected(){
 }
 function choose(date,focus=false){
   cancelGesture();
-  if(range) endRange();
+  if(picked) endSelection();
   const change=!isSame(month,monthOf(date));
   selected=localDay(date);
   if(change){
@@ -116,11 +116,11 @@ $("today").onclick=()=>choose(today);
 $("prev").onclick=()=>moveMonth(-1);
 $("next").onclick=()=>moveMonth(1);
 $("days").addEventListener("keydown",e=>{
-  const week=((range?shift(month,cursor):selected).getDay()+6)%7;
+  const week=((picked?shift(month,cursor):selected).getDay()+6)%7;
   const diff={ArrowRight:1,ArrowLeft:-1,ArrowDown:7,ArrowUp:-7,Home:-week,End:6-week};
-  if(range){
+  if(picked){
     if(!Object.hasOwn(diff,e.key)) return;
-    if(validDay(cursor+diff[e.key])){cursor+=diff[e.key];preview(range.start,range.end);focusCursor()}
+    if(validDay(cursor+diff[e.key])){cursor+=diff[e.key];preview();focusCursor()}
   } else if(Object.hasOwn(diff,e.key)) choose(shift(selected,diff[e.key]),true);
   else if(e.key==="PageUp"||e.key==="PageDown") moveMonth(e.key==="PageUp"?-1:1,true);
   else return;
@@ -129,56 +129,57 @@ $("days").addEventListener("keydown",e=>{
 // Offsets are zero-based within the visible month. Only Mark period writes entries.
 const validDay = offset => offset>=0 && shift(month,offset)<monthOf(month,1) && shift(month,offset)<=today;
 const offsetOf = el => Number(el?.closest('.day')?.dataset.offset);
-function preview(start,end){
-  range={start,end};
-  const first=start==null?null:Math.min(start,end??start);
-  const last=end==null?start:Math.max(start,end);
-  const count=last-first+1;
+function preview(){
+  const count=picked.size;
   for(const el of $("days").children){
     const offset=offsetOf(el);
     el.disabled=!validDay(offset);
     el.tabIndex=offset===cursor?0:-1;
-    el.setAttribute("aria-pressed",String(start!=null && offset>=first && offset<=last));
+    el.setAttribute("aria-pressed",String(picked.has(offset)));
   }
   $("days").classList.add("selecting");
   $("summary").hidden=$("log").hidden=true;
   $("mark").hidden=false;
-  $("mark").disabled=end==null || dragging;
-  $("selectDays").textContent="Cancel";
-  $("dateTitle").textContent=start==null?"Select days":format(shift(month,first),{month:"short",day:"numeric"})+(count>1?"–"+(last+1):"");
-  $("dateInfo").textContent=start==null?"Choose start date":end==null?"Choose end date":count+(count===1?" day":" days");
+  $("mark").disabled=!count || dragging;
+  $("selectDays").querySelector("span").textContent="Cancel";
+  $("dateTitle").textContent=count+(count===1?" day selected":" days selected");
+  $("dateInfo").textContent="Tap or hold & drag";
 }
-function endRange(){
+function endSelection(){
+  clearTimeout(timer);
+  down=null;
   dragging=false;
-  range=null;
+  picked=null;
   $("days").classList.remove("selecting");
   $("summary").hidden=$("log").hidden=false;
   $("mark").hidden=true;
-  $("selectDays").textContent="Select days";
+  $("selectDays").querySelector("span").textContent="Select days";
   drawCalendar();
 }
 function focusCursor(){
   $("days").querySelector(`[data-offset="${cursor}"]`).focus({preventScroll:true});
 }
 $("selectDays").onclick=()=>{
-  if(range){endRange();return}
+  if(picked){endSelection();return}
+  picked=new Set();
   cursor=selected>today?today.getDate()-1:selected.getDate()-1;
   preview();
   focusCursor();
 };
 $("mark").onclick=()=>{
-  if(!range || range.end==null || dragging) return;
-  const {start,end}=range;
-  for(let i=Math.min(start,end);i<=Math.max(start,end);i++){
-    const day=shift(month,i);
-    entries.set(dateKey(day),{...entryFor(day),period:true});
+  if(!picked?.size || dragging) return;
+  for(const offset of picked){
+    selected=shift(month,offset);
+    entries.set(dateKey(selected),{...entryFor(selected),period:true});
   }
-  selected=shift(month,end);
-  endRange();
+  endSelection();
   focusSelected();
 };
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape" && range && !$("about").open){endRange();focusSelected()}
+  if(e.key!=="Escape" || $("about").open) return;
+  if(down) suppressClick=true;
+  if(picked){endSelection();focusSelected()}
+  else cancelGesture();
 });
 
 // Keep native vertical scrolling and horizontal month swipes until the hold wins.
@@ -187,7 +188,7 @@ let down, timer, dragging=false, suppressClick=false;
 function cancelGesture(){
   clearTimeout(timer);
   down=null;
-  if(dragging) endRange();
+  if(dragging) endSelection();
 }
 function begin(point,target){
   down={x:point.clientX,y:point.clientY};
@@ -196,7 +197,9 @@ function begin(point,target){
   timer=setTimeout(()=>{
     dragging=suppressClick=true;
     cursor=start;
-    preview(start,start);
+    picked??=new Set();
+    picked.add(start);
+    preview();
   },400);
 }
 function move(point){
@@ -206,8 +209,15 @@ function move(point){
     if(Math.hypot(x-down.x,y-down.y)>9) clearTimeout(timer);
     return;
   }
-  const end=offsetOf(document.elementFromPoint(x,y));
-  if(validDay(end) && end!==range.end){cursor=end;preview(range.start,end)}
+  // Sample the stroke between sparse move events, never a span of dates.
+  const dx=x-down.x,dy=y-down.y,steps=Math.ceil(Math.hypot(dx,dy)/12);
+  const previous=cursor;
+  for(let i=1;i<=steps;i++){
+    const offset=offsetOf(document.elementFromPoint(down.x+dx*i/steps,down.y+dy*i/steps));
+    if(validDay(offset)){cursor=offset;picked.add(offset)}
+  }
+  down={x,y};
+  if(cursor!==previous) preview();
 }
 function release(point){
   clearTimeout(timer);
@@ -243,7 +253,7 @@ calendar.addEventListener("touchcancel",cancelGesture);
 calendar.addEventListener("touchend",e=>{
   if(!down) return;
   const point=e.changedTouches[0],dx=point.clientX-down.x,dy=point.clientY-down.y;
-  const swipe=!range && Math.abs(dx)>55 && Math.abs(dx)>Math.abs(dy)*1.7;
+  const swipe=!picked && Math.abs(dx)>55 && Math.abs(dx)>Math.abs(dy)*1.7;
   if((dragging || swipe) && e.cancelable) e.preventDefault();
   release(point);
   if(swipe) moveMonth(dx<0?1:-1);
@@ -316,7 +326,7 @@ function syncDate(){
   const day=localDay();
   if(isSame(day,today))return;
   cancelGesture();
-  if(range) endRange();
+  if(picked) endSelection();
   const follow=isSame(today,selected)&&!$("entry").open;
   today=day;
   if(follow){selected=today;month=monthOf(today)}

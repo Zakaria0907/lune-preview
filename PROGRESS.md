@@ -31,3 +31,10 @@
 - Range marking keeps existing times, moods and pain. Previously empty days get only a period mark, without a guessed time. Nothing persists across refresh. The guide and cache versions are updated.
 - Serve the repository root locally and open `/tests/period-range.html` to run the browser regression test. It passed in Chromium and WebKit. Mobile emulation at 320, 375 and 390 px covered drag, tap and keyboard selection, editing and reload. The first button check measured the pressed scale; settled Delete, Confirm delete and Save bounds matched.
 - Chromium touch emulation covered scrolling, month swipe, reversing across weeks, touch cancellation and a second finger. WebKit touch movement was synthetic. Next: review locally and try the gestures on a physical iPhone before publishing.
+
+## Select individual period days
+
+- Replaced the two-endpoint range with a set of dates. Hold and drag to add dates under the stroke; retracing leaves them selected. Release pauses selection. Tap to toggle, Cancel to discard, or Mark period to save only those dates. Escape now clears a pending hold so it cannot reopen selection.
+- Made Select days a 44 px frosted button with a stacked check icon. Cancel and the selection count keep the calendar and actions in place. Updated the guide and cache versions.
+- The browser fixture and mobile Chromium and WebKit checks passed at 320, 375 and 390 px, including a vertical 8 → 15 → 22 stroke, multiple strokes, taps, keyboard, existing check-ins, cancellation and month swipe. Chromium used emulated touch and verified scrolling; WebKit touch movement was synthetic. Reviewed screenshots directly in the browser because no image montage utility was available.
+- Next: review the local preview and try dragging on a physical iPhone before publishing.
