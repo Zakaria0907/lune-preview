@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Period range test</title>
+<title>Period selection test</title>
 <link rel="icon" href="../docs/mark.svg">
 <!-- Serve the repository root locally and open /tests/period-range.html. -->
 <output>Running…</output>
@@ -27,19 +27,37 @@ window.onload=async()=>{
   const details=['Evening','Calm','Happy','Moderate'];
   for(const value of details) find(`[value="${value}"]`).click();
   find('[type=submit]').click();
-  pointer('pointerdown',15);
-  await new Promise(resolve=>setTimeout(resolve,450));
-  pointer('pointermove',8);
+  const hold=()=>new Promise(resolve=>setTimeout(resolve,450));
+  const picks=()=>dates('.day[aria-pressed=true]');
+  pointer('pointerdown',8);
+  await hold();
+  pointer('pointermove',22);
+  pointer('pointermove',15);
   pointer('pointerup',8);
-  assert(dates('.day[aria-pressed=true]')==='8,9,10,11,12,13,14,15','reverse drag');
+  assert(picks()==='8,15,22','paint and retrace one column');
   assert(!dates('.period'),'release must not save');
+  pointer('pointerdown',10);
+  await hold();
+  pointer('pointerup',17);
+  assert(picks()==='8,10,15,17,22','second stroke adds dates');
+  day(17).click();
+  assert(picks()==='8,10,15,22','tap removes one day');
   find('#selectDays').click();
   assert(!dates('.period') && find('#mark').hidden,'cancel');
   find('#selectDays').click();
+  pointer('pointerdown',8);
+  doc.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+  await hold();
+  pointer('pointerup',8);
+  assert(find('#mark').hidden,'Escape cancels pending hold');
+  find('#selectDays').click();
   day(8).click();
+  day(8).click();
+  assert(find('#mark').disabled,'empty selection');
+  day(10).click();
   day(12).click();
   find('#mark').click();
-  assert(dates('.period')==='8,9,10,11,12','only the confirmed range');
+  assert(dates('.period')==='10,12','only confirmed days');
   find('#log').click();
   assert(!find('#choices input:checked'),'no invented details');
   find('#entry .close').click();

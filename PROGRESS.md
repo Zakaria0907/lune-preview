@@ -31,3 +31,17 @@
 - Range marking keeps existing times, moods and pain. Previously empty days get only a period mark, without a guessed time. Nothing persists across refresh. The guide and cache versions are updated.
 - Serve the repository root locally and open `/tests/period-range.html` to run the browser regression test. It passed in Chromium and WebKit. Mobile emulation at 320, 375 and 390 px covered drag, tap and keyboard selection, editing and reload. The first button check measured the pressed scale; settled Delete, Confirm delete and Save bounds matched.
 - Chromium touch emulation covered scrolling, month swipe, reversing across weeks, touch cancellation and a second finger. WebKit touch movement was synthetic. Next: review locally and try the gestures on a physical iPhone before publishing.
+
+## Select individual period days
+
+- Replaced the two-endpoint range with a set of dates. Hold and drag to add dates under the stroke; retracing leaves them selected. Release pauses selection. Tap to toggle, Cancel to discard, or Mark period to save only those dates. Escape now clears a pending hold so it cannot reopen selection.
+- Made Select days a 44 px frosted button with a stacked check icon. Cancel and the selection count keep the calendar and actions in place. Updated the guide and cache versions.
+- The browser fixture and mobile Chromium and WebKit checks passed at 320, 375 and 390 px, including a vertical 8 → 15 → 22 stroke, multiple strokes, taps, keyboard, existing check-ins, cancellation and month swipe. Chromium used emulated touch and verified scrolling; WebKit touch movement was synthetic. Reviewed screenshots directly in the browser because no image montage utility was available.
+- Next: review the local preview and try dragging on a physical iPhone before publishing.
+
+## Local dates and check-ins
+
+- Calendar state and stored dates use local calendar-day numbers rather than instants. Today refreshes at midnight, on resume and before actions. An open form stays on its displayed day; saving is blocked if that date becomes future.
+- Time starts blank and tapping it again clears it. Save requires an explicit choice (including No pain); clearing the last choice never deletes an entry. Delete still requires confirmation. Removed cycle-day inference and kept a fixed “Demo · resets on refresh” notice during selection.
+- Serve the repository root locally and open `/tests/check-ins.html` and `/tests/period-range.html`. Both passed in WebKit and Chromium. Mobile checks passed at 320, 375 and 390 px, including Toronto midnight, reload and selection. Tightened compact spacing after the notice clipped the actions at 320 × 568. The first live timezone test conflicted with Playwright’s timezone override; using a single Chromium CDP session for both Paris and London passed.
+- Next: review the local phone preview and try gestures on a physical phone before publishing. No storage or publication changes.

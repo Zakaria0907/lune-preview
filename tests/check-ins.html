@@ -1,0 +1,83 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Calendar and check-in test</title>
+<link rel="icon" href="../docs/mark.svg">
+<!-- Serve the repository root locally and open /tests/check-ins.html. -->
+<output>Running…</output>
+<iframe src="../docs/" width="390" height="844" title="Calendar under test"></iframe>
+<script>
+const result=document.querySelector('output');
+window.onload=()=>{
+  const win=document.querySelector('iframe').contentWindow;
+  const find=selector=>win.document.querySelector(selector);
+  const click=selector=>find(selector).click();
+  const save='[type=submit]';
+  function assert(ok,message){
+    if(!ok){result.textContent='FAIL: '+message;throw Error(message)}
+  }
+  // Change the local clock and timezone independently, including on existing instants.
+  let now='2026-04-01T03:59:40Z', offset=-4;
+  win.Date=class extends Date {
+    constructor(...args){super(...(args.length?args:[now]))}
+    local(){return new Date(this.getTime()+offset*3600000)}
+    getFullYear(){return this.local().getUTCFullYear()}
+    getMonth(){return this.local().getUTCMonth()}
+    getDate(){return this.local().getUTCDate()}
+  };
+  click('#today');
+  assert(find('#dateTitle').textContent==='Today, Mar 31','Toronto before midnight');
+  now='2026-04-01T04:00:08Z';
+  click('#today');
+  click('#log');
+  assert(find('#logDate').textContent==='Wednesday, April 1, 2026','new month before next timer');
+  assert(!find('input:checked') && find(save).disabled,'no default time or empty save');
+  find('#logForm').requestSubmit();
+  assert(find('#entry').open,'empty submit blocked');
+  click('[value=Morning]');
+  click('[value=Evening]');
+  assert(!find('[value=Morning]').checked && !find(save).disabled,'explicit time only');
+  now='2026-04-02T04:00:08Z';
+  win.dispatchEvent(new Event('focus'));
+  click(save);
+  assert(find('#dateInfo').textContent==='Evening','saved to displayed day');
+  click('#today');
+  assert(find('#dateTitle').textContent==='Today, Apr 2' && find('#dateInfo').textContent==='No entry','new day blank');
+  click('[data-offset="0"]');
+  click('#log');
+  click('[value=Evening]');
+  assert(find(save).disabled,'clearing final choice cannot save');
+  click('#entry .close');
+  click('#log');
+  assert(find('[value=Evening]').checked,'clearing did not delete');
+  click('[value=Evening]');
+  click('[value=None]');
+  click(save);
+  assert(find('#summary').textContent==='No pain','explicit no pain');
+  click('#log');
+  assert(!find('[name=when]:checked'),'cleared time persisted');
+  click('#delete');
+  assert(find('#entry').open,'delete requires confirmation');
+  click('#delete');
+  assert(find('#dateInfo').textContent==='No entry','confirmed deletion');
+  now='2026-05-10T12:00:00Z';offset=2;
+  click('#today');
+  click('#selectDays');
+  assert(find('.demo').getClientRects().length,'reset notice during selection');
+  click('[data-offset="6"]');click('[data-offset="8"]');click('#mark');
+  assert(find('#dateInfo').textContent==='Period','no inferred cycle for logged day');
+  click('#today');
+  offset=1;
+  win.document.dispatchEvent(new Event('visibilitychange'));
+  click('#today');
+  assert(find('#dateInfo').textContent==='No entry' && !find('[aria-current]').classList.contains('future'),'Paris to London');
+  click('#log');click('#period');
+  now='2026-05-09T20:00:00Z';
+  win.dispatchEvent(new Event('pageshow'));
+  assert(find(save).disabled,'future form blocked');
+  find('#logForm').requestSubmit();
+  assert(find('#entry').open,'future submit blocked');
+  click('#entry .close');click('#today');
+  assert(find('#dateInfo').textContent==='Period','stored day stable across clock changes');
+  result.textContent='PASS';
+};
+</script>
