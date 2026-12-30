@@ -7,10 +7,12 @@
 <iframe src="../docs/" width="390" height="844" title="Calendar under test"></iframe>
 <script>
 const result=document.querySelector('output');
-window.onload=()=>{
+window.onload=async()=>{
   const win=document.querySelector('iframe').contentWindow;
   const find=selector=>win.document.querySelector(selector);
   const click=selector=>find(selector).click();
+  click("#reveal");
+  if(find("#cover").open) await new Promise(resolve=>find("#cover").onclose=resolve);
   const save='[type=submit]';
   function assert(ok,message){
     if(!ok){result.textContent='FAIL: '+message;throw Error(message)}
