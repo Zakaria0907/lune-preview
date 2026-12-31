@@ -92,8 +92,12 @@ window.onload=async()=>{
   assert(find('#dateInfo').textContent==='No entry','confirmed deletion');
   click('#log');
   const options=name=>Array.from(win.document.querySelectorAll(`[name=${name}]`),input=>input.value).join();
-  assert(options('mood')==='Irritable,Anxious,Low' && options('symptom')==='Nausea,Bloating,Fatigue',
+  assert(options('mood')==='Irritable,Anxious,Low' && options('pain')==='None,Moderate,Severe' &&
+    options('symptom')==='Nausea,Bloating,Fatigue',
     'only current choices offered for new entries');
+  const painCells=Array.from(win.document.querySelectorAll('[name=pain]+span'),cell=>cell.getBoundingClientRect());
+  assert(painCells.every(cell=>cell.top===painCells[0].top && Math.abs(cell.width-painCells[0].width)<1 &&
+    Math.abs(cell.height-find('[name=mood]+span').getBoundingClientRect().height)<1),'three equal pain choices in one row');
   click('[value=Nausea]');
   assert(!find(save).disabled,'symptom alone is enough');
   click('[value=Nausea]');
@@ -224,7 +228,7 @@ window.onload=async()=>{
   space(true);space(true);click('#mark');
   assert(!grant && find('#mark').textContent==='Mark period','held Space cannot approve a different action after midnight');
   // A v1 record can predate today's checkbox order. Changing time alone must not rewrite answers.
-  const v1='{"version":1,"rows":[[20453,{"period":true}],[20454,{"when":"Evening","period":false,"mood":["Calm","Low"],"pain":"None"}]]}';
+  const v1='{"version":1,"rows":[[20453,{"period":true}],[20454,{"when":"Evening","period":false,"mood":["Calm","Low"],"pain":"Mild"}]]}';
   localStorage.setItem('loom.check-ins',v1);
   await new Promise(resolve=>{
     frame.onload=()=>requestAnimationFrame(resolve);
@@ -236,14 +240,18 @@ window.onload=async()=>{
   assert(new win.FormData(find('#logForm')).getAll('mood').join()==='Low,Calm','form order differs');
   await confirmWrite(find(save));
   const edited=JSON.parse(localStorage.getItem('loom.check-ins')).rows[1][1];
-  assert(edited.when==='Morning' && edited.mood.join()==='Calm,Low' && edited.pain==='None','time edit preserves prior answers');
+  assert(edited.when==='Morning' && edited.mood.join()==='Calm,Low' && edited.pain==='Mild','time edit preserves prior answers');
   click('#log');
+  assert(find('[value=Mild]').checked,'saved Mild still visible');
+  click('[value=Mild]');
+  assert(!find('[name=pain]:checked'),'historical Mild can be cleared');
   assert(find('[value=Calm]').checked && !find('[value=Happy]') && find('[value=Irritable]').disabled,
     'only saved legacy moods appear, and count toward the limit');
   click('[value=Calm]');click('[value=Irritable]');
   await confirmWrite(find(save));
   click('#log');
   assert(!find('[value=Calm]') && find('[value=Irritable]').checked && find('[value=Low]').checked,'intentional replacement only');
+  assert(options('pain')==='None,Moderate,Severe' && !find('[name=pain]:checked'),'cleared Mild stays retired');
   click('#entry .close');click('[data-day="20452"]');click('#log');
   for(const name of ['mood','when','pain','symptom']){
     const [only,...others]=win.document.querySelectorAll(`#choices [name=${name}]`);

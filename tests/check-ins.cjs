@@ -142,6 +142,23 @@ test("v3 choices are independent; tighter inputs preserve saved order in both gr
   assert.deepEqual(open().entries.get(jan1+1),symptomOnly);
 });
 
+test("Mild survives unrelated edits only on its original day until cleared or replaced",async()=>{
+  for(const raw of [v1,v2,v3]) for(const pain of [null,"None","Moderate","Severe"]){
+    const host=fakeHost(raw.replace('"None"','"Mild"'));
+    const open=()=>localDiary(host,checkIns,()=>jan1+2);
+    const diary=open();
+    assert.deepEqual(diary.entries.pains,["None","Moderate","Severe"]);
+    const edit={...diary.entries.get(jan1),time:"Morning"};
+    assert.equal(edit.pain,"Mild");
+    assert.equal(diary.entries.canSave(jan1-2,{...empty,pain:"Mild"}),false);
+    assert.ok(await diary.commit(d=>d.save(jan1,edit)));
+    assert.deepEqual(open().entries.get(jan1),edit);
+    assert.ok(await diary.commit(d=>d.save(jan1,{...edit,pain})));
+    assert.deepEqual(open().entries.get(jan1),{...edit,pain});
+    assert.equal(open().entries.canSave(jan1,edit),false);
+  }
+});
+
 test("retired moods can only be kept on their original day, never added back",async()=>{
   const host=fakeHost(v2);
   const open=()=>localDiary(host,checkIns,()=>jan1+2);
