@@ -5,6 +5,10 @@ cd "$(dirname "$0")/docs"
 [ -z "$(find . -mindepth 1 ! -type f -print -quit)" ] || exit 1
 for script in *.js; do node --check "$script"; done
 node --test ../tests/check-ins.cjs
+grep -Fq "<meta http-equiv=\"Content-Security-Policy\" content=\"form-action 'none'\">" index.html || {
+  echo 'Expected browser form submissions to be blocked' >&2
+  exit 1
+}
 for asset in check-ins.js tab-store.js calendar.js styles.css welcome-ribbon.png; do
   version=$(sha256sum "$asset" | cut -c1-12)
   grep -Fq "\"$asset?v=$version\"" index.html || {
@@ -17,7 +21,7 @@ sha256sum -c - <<'ASSETS'
 d04c232dbb165c373f53ee5a997da11e27939a97b0991a3f135ed5c27778fa24  Inter.woff2
 019a1f297a3a66d6f516c59271c0424c2c7d5a675efa50fd5a6dc737e6aa52d1  calendar.js
 c7c6cbcfea02e99fdd88970df97e9f0971c7bef699dd0869e1083950670e2aad  check-ins.js
-b1f576881cb1425700616445ec2aa44cadc12886b4faefae7efe6e227dc22e64  index.html
+893285ed39b3f0ea2c53ad9a28f8e72a6baefe02296adcb959da5fe15d4d9c15  index.html
 7ddf7777ebcbd5421bca5b1627b9fca2ea0a264059e12b2277260a25cbf15fca  loom-ribbon.png
 4b6b2ee78744117ef45bda19c72bc829aface0b43ca5e3cef24f3caaabcc7b3f  pearl.webp
 3e56decee2a2c72d3d3ea1607b0d66f175c5f5fb861b71bb4be0316912f58d4d  ribbon.png
