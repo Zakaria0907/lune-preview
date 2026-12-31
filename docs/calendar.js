@@ -354,6 +354,7 @@ function conceal(){
   coverEnter=true;
   cancelGesture();
   $("reveal").classList.remove("keyboard");
+  cover.classList.remove("opening");
   reveal?.cancel();
   reveal=null;
   if(!cover.open) cover.showModal();
@@ -395,14 +396,24 @@ $("reveal").onclick=e=>{
   if(reveal || !cover.open || (e.detail && !coverPress)) return;
   renewIdle();
   if(matchMedia("(prefers-reduced-motion: reduce)").matches){cover.close();return}
-  reveal=cover.animate([{opacity:1},{opacity:0}],{
-    duration:900,easing:"cubic-bezier(.19,1,.22,1)"
-  });
+  const logo=cover.querySelector("img");
+  const start=logo.getBoundingClientRect();
+  const end=document.querySelector(".brand img").getBoundingClientRect();
+  const x=end.left-start.left+(end.width-start.width)/2;
+  const y=end.top-start.top+(end.height-start.height)/2;
+  cover.classList.add("opening");
+  reveal=logo.animate([
+    {transform:"none"},
+    {transform:"perspective(500px) rotateY(-35deg) rotate(-12deg) scale(1.12)",offset:.22,easing:"cubic-bezier(.36,0,.16,1)"},
+    {transform:`translate(${x}px,${y}px) scale(${end.width/start.width})`}
+  ],{duration:600,fill:"forwards"});
   reveal.onfinish=e=>{
     if(e.target!==reveal) return;
     if(Date.now()>=deadline){conceal();return}
-    reveal=null;
     cover.close();
+    cover.classList.remove("opening");
+    reveal.cancel();
+    reveal=null;
   };
 };
 document.body.hidden=false;

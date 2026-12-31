@@ -86,3 +86,8 @@
 - `./check` and all three fixtures passed in mobile WebKit and Chromium at 320, 375 and 390 px. Verified the cover, tap, empty calendar and simulated focus return. At 390 px the simulated idle timer kept the calendar visible at 4:59 and covered it at 5:00.
 - The first probe requested a missing Chromium headless shell and shared a simulated clock with the WebKit gesture test, which failed its hold check. Using the installed Chromium channel and isolating the idle clock fixed the probe without changing the app or fixtures.
 - Next: review the local previews and test real iPhone returns and switcher snapshots. Nothing published.
+
+## Welcome to Loom
+
+- Replaced the old launch copy and opacity-only reveal with a 600 ms animation carrying the existing ribbon into the header. Keep the same modal guard and instant reduced-motion path. No video or extra assets.
+- Inspected WebKit 390 px initial and in-flight frames. `./check` passed on the staged site. Next: integrated calendar, privacy and gesture verification.
