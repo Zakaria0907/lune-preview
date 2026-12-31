@@ -208,6 +208,9 @@ test("potential survives time and unrelated edits until explicitly confirmed or 
   today+=10000;
   assert.deepEqual(open().entries.plan([jan1]),{unmark:true,period:0,potential:1});
   assert.equal(diary.entries.canSave(jan1,empty),false);
+  assert.ok(diary.commit(d=>d.save(jan1,{...empty,pain:"None"})));
+  assert.ok(diary.commit(d=>d.save(jan1,empty)),"deselect the last detail without removing pink");
+  assert.deepEqual(open().entries.get(jan1),{...empty,potential:true});
   assert.equal(diary.entries.canSave(jan1,empty,true),true);
   assert.ok(diary.commit(d=>d.save(jan1,empty,true)));
   assert.equal(open().entries.get(jan1),undefined);

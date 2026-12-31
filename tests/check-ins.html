@@ -169,6 +169,13 @@ window.onload=async()=>{
   assert(!find('#clearPotential').checked,'confirm and clear are exclusive');
   click(save);grant();
   assert(find(may(10)+'.period:not(.potential)') && find('#summary').textContent==='No pain','manual confirmation keeps details');
+  click('#selectDays');click(may(12));
+  const space=repeat=>find('#mark').dispatchEvent(new win.KeyboardEvent('keydown',{key:' ',bubbles:true,repeat}));
+  grant=null;
+  space(false);
+  now='2026-05-12T00:01:00Z';
+  space(true);space(true);click('#mark');
+  assert(!grant && find('#mark').textContent==='Mark period','held Space cannot approve a different action after midnight');
   result.textContent='PASS';
 };
 </script>

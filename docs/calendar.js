@@ -509,7 +509,8 @@ function syncDate(event){
     if(event.type==="click"){
       if((actionDay??today)!==day) event.stopImmediatePropagation();
       actionDay=null;
-    }else actionDay=today;
+    }else if(!event.repeat) actionDay=today;
+    else if(event.key==="Enter") event.preventDefault();
   }
   if(day===today)return;
   if(!$("entry").open) interrupt();

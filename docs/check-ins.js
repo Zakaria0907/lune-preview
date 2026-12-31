@@ -34,12 +34,14 @@ const checkIns=(store,today)=>{
   function canSave(day,entry,clearPotential=false){
     if(!writable(day) || !valid(entry)) return false;
     const previous=get(day);
-    return entry.period || details(entry) ||
-      (clearPotential===true && previous?.potential===true && !details(previous));
+    if(entry.period || details(entry)) return true;
+    // With no answers left, keep pink or clear a bare mark, never delete both.
+    if(!previous?.potential) return false;
+    return clearPotential===true ? !details(previous) : details(previous);
   }
   function save(day,entry,clearPotential=false){
     if(!canSave(day,entry,clearPotential)) return false;
-    if(!entry.period && !details(entry)) return remove(day);
+    if(clearPotential===true && !entry.period && !details(entry)) return remove(day);
     const next=copy(entry);
     if(!entry.period && clearPotential!==true && get(day)?.potential) next.potential=true;
     store.write(day,next);
