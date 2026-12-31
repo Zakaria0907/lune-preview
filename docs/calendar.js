@@ -10,14 +10,17 @@ const monthOf = (day,n=0) => {
 const weekday = day => (new Date(day*dayMs).getUTCDay()+6)%7;
 const format = (day,options) => new Date(day*dayMs).toLocaleDateString("en-US",{...options,timeZone:"UTC"});
 const full = date => format(date,{weekday:"long",year:"numeric",month:"long",day:"numeric"});
-const periods = ["Morning","Afternoon","Evening"];
-const painLabel = value => value==="None"?"No pain":value?value+" pain":"";
+const labels={
+  Morning:"Morning",Afternoon:"Afternoon",Evening:"Evening",
+  Calm:"Calm",Happy:"Happy",Low:"Low",Tense:"Tense",
+  None:"No pain",Mild:"Mild pain",Moderate:"Moderate pain",Severe:"Severe pain"
+};
 let today=localDay(), selected=today;
 let picked=null, cursor;
-const entries = new Map();
+const entries=checkIns(tabStore(),()=>today);
 const small = matchMedia("(max-width: 540px)");
 const mid = matchMedia("(max-width: 400px)");
-let formDay;
+let formDay, confirmingDelete;
 
 // A five-week viewport over a moving origin. Keep the native scroller and
 // the touched button alive as weeks enter and leave the rendered window.
@@ -33,7 +36,7 @@ function dayButton(date){
   el.dataset.day=date;
   el.style.gridRow=1+(monday(date)-origin)/7;
   el.style.gridColumn=1+weekday(date);
-  const details=[log?.when?.toLowerCase(),log?.period?"period logged":log?"check-in":""];
+  const details=[labels[log?.time]?.toLowerCase(),log?.period?"period logged":log?"check-in":""];
   el.setAttribute("aria-label",[full(date),...details].filter(Boolean).join(", "));
   if(date===today) el.setAttribute("aria-current","date");
   const start=monthOf(date), boundary=date===start || date+1===monthOf(date,1);
@@ -117,8 +120,8 @@ function updateDetails(){
   const label=format(selected,{month:small.matches?"short":"long",day:"numeric",year:showYear?"numeric":undefined});
   const name=current?"Today":format(selected,{weekday:small.matches?"short":"long"});
   $("dateTitle").textContent=name+", "+label;
-  $("dateInfo").textContent=future?"Upcoming day":!log?"No entry":log.period?"Period":log.when||"Check-in";
-  const feelings=[...(log?.mood??[]),painLabel(log?.pain)].filter(Boolean).join(" · ");
+  $("dateInfo").textContent=future?"Upcoming day":!log?"No entry":log.period?"Period":labels[log.time]||"Check-in";
+  const feelings=[...(log?.moods??[]),log?.pain].map(id=>labels[id]).filter(Boolean).join(" · ");
   if(feelings){
     const pill=document.createElement("span");
     pill.textContent=feelings;
@@ -207,10 +210,8 @@ $("selectDays").onclick=()=>{
 };
 $("mark").onclick=()=>{
   if(!picked?.size || dragging) return;
-  for(const date of picked){
-    selected=date;
-    entries.set(selected,{...entries.get(selected),period:true});
-  }
+  if(!entries.markPeriod(picked)) return;
+  selected=[...picked].at(-1);
   endSelection();
   focusDay(selected);
 };
@@ -329,7 +330,7 @@ for(const dialog of [$("about"),$("entry")]){
   dialog.addEventListener("click",e=>{if(e.target===dialog) dialog.close()});
 }
 function limitMoods(){
-  const full=$("feelings").querySelectorAll("[name=mood]:checked").length>=2;
+  const full=$("feelings").querySelectorAll("[name=mood]:checked").length>=entries.maxMoods;
   for(const mood of $("logForm").elements.namedItem("mood")) mood.disabled=full&&!mood.checked;
 }
 function openEntry(){
@@ -339,34 +340,40 @@ function openEntry(){
   $("logDate").textContent=full(formDay);
   $("logTitle").textContent=prev?"Edit check-in":"Daily check-in";
   $("delete").hidden=!prev;
+  confirmingDelete=false;
   $("delete").textContent="Delete";
   $("period").checked=Boolean(prev?.period);
-  function options(key,values){
-    const saved=prev?.[key];
+  function options(key,values,saved){
     const checked=value=>Array.isArray(saved)?saved.includes(value):saved===value;
-    return values.map(value=>`<label><input type="checkbox" name="${key}" value="${value}" ${checked(value)?"checked":""}><span>${key==="pain"?painLabel(value):value}</span></label>`).join("");
+    return values.map(value=>`<label><input type="checkbox" name="${key}" value="${value}" ${checked(value)?"checked":""}><span>${labels[value]}</span></label>`).join("");
   }
   $("choices").innerHTML=`
     <fieldset id="when"><legend>Time of day<small>Optional</small></legend>
-      <div class="options">${options("when",periods)}</div>
+      <div class="options">${options("when",entries.times,prev?.time)}</div>
     </fieldset>
     <fieldset id="feelings"><legend>How are you feeling?<small>Up to 2 moods</small></legend>
       <div class="options">
-        ${options("mood",["Calm","Happy","Low","Tense"])}
-        ${options("pain",["None","Mild","Moderate","Severe"])}
+        ${options("mood",entries.moods,prev?.moods)}
+        ${options("pain",entries.pains,prev?.pain)}
       </div>
     </fieldset>`;
   limitMoods();
   updateSave();
   $("entry").showModal();
 }
+function draft(){
+  const form=new FormData($("logForm"));
+  return {time:form.get("when"),period:form.has("period"),moods:form.getAll("mood"),pain:form.get("pain")};
+}
 function updateSave(){
   const future=formDay>today;
-  $("logForm").querySelector("[type=submit]").disabled=future||!$("logForm").querySelector(":checked");
+  $("delete").disabled=future;
+  $("logForm").querySelector("[type=submit]").disabled=!entries.canSave(formDay,draft());
   $("logForm").querySelector(".sample").textContent=future?"This date is now in the future. You can’t save it yet.":"Preview only. Changes reset on refresh.";
 }
 $("log").onclick=openEntry;
 $("logForm").onchange=e=>{
+  confirmingDelete=false;
   $("delete").textContent="Delete";
   const input=e.target;
   if(input.name==="mood") limitMoods();
@@ -378,19 +385,16 @@ $("logForm").onchange=e=>{
 $("logForm").onsubmit=e=>{
   e.preventDefault();
   syncDate();
-  const form=new FormData(e.currentTarget);
-  if(formDay>today || form.keys().next().done) return;
-  entries.set(formDay,{
-    when:form.get("when"),period:form.has("period"),mood:form.getAll("mood"),pain:form.get("pain")
-  });
+  if(!entries.save(formDay,draft())) return;
   $("entry").close();
   drawCalendar();
 };
 $("delete").onclick=()=>{
-  if($("delete").textContent==="Delete"){
+  if(!confirmingDelete){
+    confirmingDelete=true;
     $("delete").textContent="Confirm delete";return;
   }
-  entries.delete(formDay);
+  if(!entries.remove(formDay)) return;
   $("entry").close();
   drawCalendar();
 };

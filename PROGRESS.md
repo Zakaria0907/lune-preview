@@ -103,3 +103,9 @@
 
 - Review found that dragging below the calendar and moving sideways could paint dates in the new column. WebKit reproduced three crossed dates becoming five because the outside pointer was clamped onto the grid. Stop edge movement outside the viewport and sample only the actual pointer position. Added the regression to the period fixture.
 - `./check` passed. The same off-grid pause kept exactly the original three dates in WebKit and Chromium. Next: physical iPhone review before any publication.
+
+## Calendar and check-in model integration
+
+- The wheel now passes absolute civil days directly to the check-in model. Stable choice IDs are separate from display labels. The tab adapter preserves sparse period marks and full records, refuses unsupported records and adds no persistence. The welcome screen keeps the named full-screen button and 600 ms ribbon travel without the visible prompt.
+- Added a Dec 31 → Jan 1 browser regression preserving time, two moods and explicit No pain after confirmation. Independent review found no blockers. `./check` passed (4 tests, 10 assets), as did all three fixtures in WebKit and Chromium. Inspected 320/375/390 and desktop renders; checked keyboard, edge painting, interruption, idle and Chromium touch emulation. A temporary probe first compared JSON keys in the wrong order; corrected its expectation and reran both engines successfully.
+- Next: physical iPhone gesture and switch checks before considering publication. Only fictional records in isolated sessions were tested. Nothing published.

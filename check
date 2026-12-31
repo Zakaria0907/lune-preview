@@ -1,10 +1,11 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/docs"
-[ "$(find . -mindepth 1 -printf x)" = xxxxxxxx ] || { echo 'Expected exactly eight site files' >&2; exit 1; }
+[ "$(find . -mindepth 1 -printf x)" = xxxxxxxxxx ] || { echo 'Expected exactly ten site files' >&2; exit 1; }
 [ -z "$(find . -mindepth 1 ! -type f -print -quit)" ] || exit 1
-node --check calendar.js
-for asset in calendar.js styles.css; do
+for script in *.js; do node --check "$script"; done
+node --test ../tests/check-ins.cjs
+for asset in check-ins.js tab-store.js calendar.js styles.css; do
   version=$(sha256sum "$asset" | cut -c1-12)
   grep -Fq "\"$asset?v=$version\"" index.html || {
     echo "Expected $asset?v=$version in index.html" >&2
@@ -14,10 +15,12 @@ done
 sha256sum -c - <<'ASSETS'
 5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57  Inter-license.txt
 d04c232dbb165c373f53ee5a997da11e27939a97b0991a3f135ed5c27778fa24  Inter.woff2
-30845f008ba3371b19518f0448dc470f7ede98ca6559e99ef0cb7842142d0527  calendar.js
-e8e4a2fb68aceff0f5a9a98fb189374699f03adaa2bc409851aea5eccec3e8b8  index.html
+22827eed0e01261501a86c54f62b560d90f125a16b97e86298122f43884b892f  calendar.js
+2a405ec62cd9146fc361ff2bac6d3b6fe9891463d94ba688f57dfad85d377c81  check-ins.js
+8d1345a865a192907f603ec66966d4bcffc94f53981e227476c99b3a958ad01c  index.html
 362297222d7d11b3da22440b3978f2c54d68097cde5ed931a79db6cb98b8b4d2  mark.svg
 4b6b2ee78744117ef45bda19c72bc829aface0b43ca5e3cef24f3caaabcc7b3f  pearl.webp
 3e56decee2a2c72d3d3ea1607b0d66f175c5f5fb861b71bb4be0316912f58d4d  ribbon.png
-18dfd01cd4e69379dd09ce77b6b219206eeaed3c2663d3f2d19c88f3c40f2b65  styles.css
+c35f1914f49f6731f11c8f93c8a5f98ec0563b0df84506a0c0c12aa7e689816b  styles.css
+5766b73b8af290d46ea52f92f3fb994ef61ca3b7a99088c3bfa8eb8aed4e674a  tab-store.js
 ASSETS
