@@ -28,6 +28,11 @@ window.onload=async()=>{
     if(cover.open) await new Promise(resolve=>cover.onclose=resolve);
   }
   assert(cover.matches(':modal'),'covered on launch');
+  const ribbon=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+  ribbon.drawImage(find('#reveal img'),0,0,100,100);
+  const alpha=(x,y)=>ribbon.getImageData(x,y,1,1).data[3];
+  assert(!alpha(5,5) && !alpha(50,50) && !alpha(95,95),'transparent ribbon exterior and opening without blending');
+  assert(alpha(80,7) && alpha(17,90),'both ends of the ribbon visible');
   assert(find(".day[aria-current=date]") && !find("#month").textContent.includes("Invalid"),"wheel initialized under cover");
   // Before user activation, Escape can issue a non-cancelable close request.
   assert(!('closedBy' in cover) || cover.closedBy==='none','native dismissal disabled');

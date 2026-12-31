@@ -201,7 +201,7 @@ legend small{font-size:.83rem;color:var(--muted);font-weight:415;margin-left:6px
 #reveal.keyboard:focus-visible{outline:3px solid var(--ink);outline-offset:-6px}
 .pearl{position:absolute;inset:0;z-index:-1;background:#f8faff}
 .pearl::before{content:"";position:absolute;inset:-4%;background:center/cover url(pearl.webp);animation:drift 16s ease-in-out infinite alternate}
-#reveal img{width:min(25vw,11vh,110px);height:auto;aspect-ratio:29/44;object-fit:cover;object-position:50% 44%;mix-blend-mode:multiply;filter:saturate(1.4) contrast(1.24)}
+#reveal img{width:min(25vw,11vh,110px);height:auto;aspect-ratio:29/44}
 #welcome{font-size:min(9.5vw,9vh,50px);font-weight:390;letter-spacing:-.055em}
 #welcome strong{font-weight:630;letter-spacing:-.065em}
 @property --radius{syntax:"<percentage>";inherits:false;initial-value:0%}
