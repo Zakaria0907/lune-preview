@@ -126,7 +126,8 @@ legend{font-weight:545;font-size:.965rem;letter-spacing:-.02em;padding:0;margin-
 .period-toggle span{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-weight:545;letter-spacing:-.02em;border-radius:12px}
 .period-toggle span:after{content:"";width:44px;height:26px;border-radius:20px;background:radial-gradient(circle at 13px center,white 9.5px,transparent 10.5px),#a6adbf}
 .period-toggle input:checked+span:after{background:radial-gradient(circle at 31px center,white 9.5px,transparent 10.5px),var(--red)}
-#when input:checked+span{background:var(--ink);color:white;box-shadow:none}
+#noticed .options{grid-template-columns:repeat(2,minmax(0,1fr))}
+#noticed input:checked+span,#when input:checked+span{background:var(--ink);color:white;box-shadow:none}
 .form-actions{display:flex;gap:10px;margin-top:20px}
 .form-actions .wide{flex:1;padding:0}
 #delete{flex:0 0 45%;background:#94203d;font-size:.9rem}

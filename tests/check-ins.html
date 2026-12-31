@@ -46,9 +46,24 @@ window.onload=async()=>{
   assert(!find('input:checked') && find(save).disabled,'no default time or empty save');
   find('#logForm').requestSubmit();
   assert(find('#entry').open,'empty submit blocked');
+  assert(!find('#when') && find('#firstDayOption').hidden && find('#noticed').hidden,'no daily time question');
+  click('#period');
+  assert(!find('#firstDayOption').hidden && !find('#firstDay').checked && find('#noticed').hidden && !find(save).disabled,
+    'ordinary period save needs no first day or time');
+  click('#firstDay');
+  assert(!find('#noticed').hidden && !find('[name=noticed]:checked') && !find(save).disabled,'first day without time');
+  await win.document.fonts.ready;
+  const buttons=[...win.document.querySelectorAll('#noticed .options span')];
+  assert(buttons.map(b=>b.textContent).join()==='Morning (7:00),Afternoon (13:00),Evening (19:00),Night (1:00)',
+    'first-notice labels include the clock examples');
+  for(const button of buttons){
+    const text=win.document.createRange();text.selectNodeContents(button);
+    assert(text.getClientRects().length===1 && text.getBoundingClientRect().width<button.getBoundingClientRect().width,
+      'first-notice label fits on one line at 320px');
+  }
   click('[value=Morning]');
-  click('[value=Evening]');
-  assert(!find('[value=Morning]').checked && !find(save).disabled,'explicit time only');
+  click('[value=Night]');
+  assert(!find('[value=Morning]').checked && find('[value=Night]').checked,'one first-notice time');
   // Simulate a missing handler. Never aim the fallback GET at a real site.
   const form=find('#logForm'), handler=form.onsubmit, url=win.location.href;
   form.action='https://submit.invalid/';
@@ -60,7 +75,7 @@ window.onload=async()=>{
   });
   assert(violation?.effectiveDirective==='form-action' && violation.disposition==='enforce',
     'browser blocks an unhandled form submission');
-  assert(win.location.href===url && find('#entry').open && find('[value=Evening]').checked &&
+  assert(win.location.href===url && find('#entry').open && find('[value=Night]').checked &&
     localStorage.getItem('loom.check-ins')===null,'no navigation or write, draft still open');
   form.removeAttribute('action');
   form.onsubmit=handler;
@@ -68,24 +83,32 @@ window.onload=async()=>{
   win.dispatchEvent(new Event('focus'));
   await enter();
   await confirmWrite(find(save));
-  assert(win.location.href===url && find('#dateInfo').textContent==='Evening' &&
-    JSON.parse(localStorage.getItem('loom.check-ins')).rows[0][1].when==='Evening',
+  const first=JSON.parse(localStorage.getItem('loom.check-ins')).rows[0][1];
+  assert(win.location.href===url && find('#dateInfo').textContent==='Period' && first.firstDay &&
+    first.noticed==='Night' && first.when===null,
     'handler saves the draft locally to the displayed day without navigating');
   click('#today');
   assert(find('#dateTitle').textContent==='Today, Apr 2' && find('#dateInfo').textContent==='No entry','new day blank');
   click('.day[aria-label*="April 1, 2026"]');
   click('#log');
-  click('[value=Evening]');
-  assert(find(save).disabled,'clearing final choice cannot save');
-  click('#entry .close');
+  assert(find('#firstDay').checked && find('[value=Night]').checked && !find('#when'),'saved first day');
+  click('[value=Night]');
+  await confirmWrite(find(save));
   click('#log');
-  assert(find('[value=Evening]').checked,'clearing did not delete');
-  click('[value=Evening]');
+  assert(find('#firstDay').checked && !find('[name=noticed]:checked'),'cleared time keeps first day');
+  click('[value=Afternoon]');click('#firstDay');
+  assert(find('#noticed').hidden,'no question on an ordinary day');
+  await confirmWrite(find(save));
+  click('#log');
+  assert(find('#period').checked && !find('#firstDay').checked && !find('[name=noticed]:checked'),'no hidden start saved');
+  click('#firstDay');click('[value=Evening]');click('#period');
   click('[value=None]');
   await confirmWrite(find(save));
   assert(find('#summary').textContent==='No pain','explicit no pain');
   click('#log');
-  assert(!find('[name=when]:checked'),'cleared time persisted');
+  assert(!find('#period').checked && !find('#firstDay').checked && !find('[name=noticed]:checked'),'unmark clears start');
+  click('[value=None]');
+  assert(find(save).disabled,'clearing final independent choice cannot save');
   click('#delete');
   assert(find('#entry').open,'delete requires confirmation');
   await confirmWrite(find('#delete'));
@@ -235,7 +258,10 @@ window.onload=async()=>{
     frame.src='../docs/?v=historical';
   });
   now='2026-01-01T12:00:00Z';win.Date=clock;
-  await enter();click('#today');click('#log');click('[value=Morning]');
+  await enter();click('#today');click('#log');
+  assert(find('#when [value=Evening]').checked && find('#when [value=Evening]+span').textContent==='Evening' &&
+    find('#noticed').hidden,'previous time stays separate');
+  click('#when [value=Morning]');
   assert(localStorage.getItem('loom.check-ins')===v1,'no writes on open or draft');
   assert(new win.FormData(find('#logForm')).getAll('mood').join()==='Low,Calm','form order differs');
   await confirmWrite(find(save));
@@ -252,8 +278,17 @@ window.onload=async()=>{
   click('#log');
   assert(!find('[value=Calm]') && find('[value=Irritable]').checked && find('[value=Low]').checked,'intentional replacement only');
   assert(options('pain')==='None,Moderate,Severe' && !find('[name=pain]:checked'),'cleared Mild stays retired');
+  click('#period');click('#firstDay');click('#noticed [value=Night]');
+  await confirmWrite(find(save));
+  click('#log');
+  assert(find('#when [value=Morning]').checked && find('#noticed [value=Night]').checked,'separate answers survive');
+  click('#entry .close');click('#selectDays');click('[data-day="20454"]');
+  await confirmWrite(find('#mark'));
+  click('#log');
+  assert(!find('#firstDay').checked && !find('[name=noticed]:checked') && find('#when [value=Morning]').checked,
+    'bulk unmark clears first notice but not previous time');
   click('#entry .close');click('[data-day="20452"]');click('#log');
-  for(const name of ['mood','when','pain','symptom']){
+  for(const name of ['mood','pain','symptom']){
     const [only,...others]=win.document.querySelectorAll(`#choices [name=${name}]`);
     for(const input of others) input.remove();
     only.click();

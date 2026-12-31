@@ -10,6 +10,9 @@ const monthOf = (day,n=0) => {
 const weekday = day => (new Date(day*dayMs).getUTCDay()+6)%7;
 const format = (day,options) => new Date(day*dayMs).toLocaleDateString("en-US",{...options,timeZone:"UTC"});
 const full = date => format(date,{weekday:"long",year:"numeric",month:"long",day:"numeric"});
+const noticeLabels={
+  Morning:"Morning (7:00)",Afternoon:"Afternoon (13:00)",Evening:"Evening (19:00)",Night:"Night (1:00)"
+};
 const labels={
   Morning:"Morning",Afternoon:"Afternoon",Evening:"Evening",
   Irritable:"Irritable",Anxious:"Anxious",Low:"Low",Calm:"Calm",Happy:"Happy",Tense:"Tense",
@@ -443,20 +446,25 @@ function openEntry(){
   $("delete").textContent="Delete";
   $("period").checked=Boolean(prev?.period);
   $("period").nextElementSibling.textContent=prev?.potential?"Confirm bleeding":"Period logged";
+  $("firstDay").checked=Boolean(prev?.firstDay);
   $("clearOption").hidden=!prev?.potential;
   $("clearPotential").checked=false;
   function options(key,values,saved){
+    const text=key==="noticed"?noticeLabels:labels;
     // Keep historical answers in FormData even if they stop being offered on new days.
     const answers=Array.isArray(saved)?saved:saved?[saved]:[];
     return [...new Set([...values,...answers])].map(value=>{
       const name=key==="pain"?`aria-label="${painLabel(value)}"`:"";
-      return `<label><input type="checkbox" name="${key}" value="${value}" ${name} ${answers.includes(value)?"checked":""}><span>${labels[value]}</span></label>`;
+      return `<label><input type="checkbox" name="${key}" value="${value}" ${name} ${answers.includes(value)?"checked":""}><span>${text[value]}</span></label>`;
     }).join("");
   }
   $("choices").innerHTML=`
-    <fieldset id="when"><legend>Time of day <small>Optional</small></legend>
-      <div class="options">${options("when",entries.times,prev?.time)}</div>
+    <fieldset id="noticed"><legend>When did you first notice your period? <small>Optional</small></legend>
+      <div class="options">${options("noticed",entries.noticeTimes,prev?.noticed)}</div>
     </fieldset>
+    ${prev?.time?`<fieldset id="when"><legend>Previous time of day <small>Optional</small></legend>
+      <div class="options">${options("when",entries.times,prev.time)}</div>
+    </fieldset>`:""}
     <div id="feelings" role="group" aria-label="How are you feeling?">
       <fieldset><legend>Mood <small>Up to 2</small></legend>
         <div class="options">${options("mood",entries.moods,prev?.moods)}</div>
@@ -474,10 +482,17 @@ function openEntry(){
 }
 function draft(){
   const form=new FormData($("logForm"));
-  return {time:form.get("when"),period:form.has("period"),moods:form.getAll("mood"),
+  const entry={time:form.get("when"),period:form.has("period"),moods:form.getAll("mood"),
     pain:form.get("pain"),symptoms:form.getAll("symptom")};
+  if(entry.period && form.has("firstDay")){
+    entry.firstDay=true;
+    if(form.has("noticed")) entry.noticed=form.get("noticed");
+  }
+  return entry;
 }
 function updateSave(){
+  $("firstDayOption").hidden=$("firstDay").disabled=!$("period").checked;
+  $("noticed").hidden=$("noticed").disabled=!$("period").checked || !$("firstDay").checked;
   const future=formDay>today;
   $("delete").disabled=!!blocked || future;
   $("logForm").querySelector("[type=submit]").disabled=!!blocked || !entries.canSave(formDay,draft(),$("clearPotential").checked);
@@ -493,7 +508,7 @@ $("logForm").onchange=e=>{
   if(input.name==="mood") limitMoods();
   if(input.name==="period" && input.checked) $("clearPotential").checked=false;
   if(input.name==="clearPotential" && input.checked) $("period").checked=false;
-  if((input.name==="pain"||input.name==="when")&&input.checked) {
+  if(["pain","when","noticed"].includes(input.name)&&input.checked) {
     for(const cb of e.currentTarget.querySelectorAll(`[name=${input.name}]`)) if(cb!==input) cb.checked=false;
   }
   updateSave();

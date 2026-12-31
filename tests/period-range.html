@@ -40,7 +40,7 @@ window.onload=async()=>{
   const start=Number(find(".day:not(.off)").dataset.day);
   day(10).click();
   find('#log').click();
-  const details=['Evening','Irritable','Anxious','Moderate','Nausea','Bloating','Fatigue'];
+  const details=['Irritable','Anxious','Moderate','Nausea','Bloating','Fatigue'];
   for(const value of details) find(`[value="${value}"]`).click();
   await confirmWrite(find('[type=submit]'));
   const editTop=actionRow('#log');
@@ -93,7 +93,7 @@ window.onload=async()=>{
   await new Promise(requestAnimationFrame);
   day(31).click();
   find('#log').click();
-  const yearEnd=['Morning','Low','Anxious','None','Nausea'];
+  const yearEnd=['Low','Anxious','None','Nausea'];
   for(const value of yearEnd) find(`[value="${value}"]`).click();
   await confirmWrite(find('[type=submit]'));
   pointer('pointerdown',31);
@@ -105,7 +105,7 @@ window.onload=async()=>{
   day(31).click();
   find('#log').click();
   assert(find('#period').checked && yearEnd.every(value=>find(`[value="${value}"]`).checked),
-    'cross-year paint preserves time, two moods, explicit No pain and symptoms');
+    'cross-year paint preserves two moods, explicit No pain and symptoms');
   find('#entry .close').click();
   pointer('pointerdown',15);
   await hold();
