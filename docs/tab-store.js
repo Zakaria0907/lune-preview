@@ -1,6 +1,5 @@
 "use strict";
-// Keep the two existing wire shapes in memory and in local snapshots:
-// a bare period mark, or a full form including explicitly unanswered fields.
+// Bare marks stay sparse. Full forms retain explicitly unanswered fields.
 const tabStore=(rows=new Map())=>{
   function read(day){
     if(!rows.has(day)) return;
@@ -9,16 +8,18 @@ const tabStore=(rows=new Map())=>{
       const count=Object.keys(row).length;
       if(count===1 && Object.hasOwn(row,"period") && row.period===true)
         return {period:true,time:null,moods:[],pain:null};
-      if(count===4 && ["period","when","mood","pain"].every(key=>Object.hasOwn(row,key)))
-        return {period:row.period,time:row.when,moods:row.mood,pain:row.pain};
+      const dotted=Object.hasOwn(row,"potential") && row.potential===true;
+      if(count===1 && dotted) return {period:false,potential:true,time:null,moods:[],pain:null};
+      if(count===(dotted?5:4) && ["period","when","mood","pain"].every(key=>Object.hasOwn(row,key)))
+        return {period:row.period,time:row.when,moods:row.mood,pain:row.pain,...(dotted && {potential:true})};
     }
     throw new Error("Unsupported tab record");
   }
-  function write(day,{period,time,moods,pain}){
+  function write(day,{period,time,moods,pain,potential}){
     const previous=rows.get(day);
-    const bare=period && time===null && !moods.length && pain===null;
-    if(bare && (!previous || !Object.hasOwn(previous,"when"))) rows.set(day,{period});
-    else rows.set(day,{when:time,period,mood:moods,pain});
+    const bare=(period || potential) && time===null && !moods.length && pain===null;
+    if(bare && (!previous || !Object.hasOwn(previous,"when"))) rows.set(day,potential?{potential}:{period});
+    else rows.set(day,{when:time,period,mood:moods,pain,...(potential && {potential})});
   }
   return {read,write,remove:day=>rows.delete(day)};
 };
@@ -36,14 +37,15 @@ const localDiary=(host,checkIns,today)=>{
   if(!issue && snapshot!==null){
     try{
       const data=JSON.parse(snapshot);
-      if(data.version!==1 || !Array.isArray(data.rows) || Object.keys(data).length!==2)
+      if(![1,2].includes(data.version) || !Array.isArray(data.rows) || Object.keys(data).length!==2)
         throw new Error("Unsupported snapshot");
       for(const pair of data.rows){
         if(!Array.isArray(pair) || pair.length!==2 || rows.has(pair[0]))
           throw new Error("Unsupported row");
         const [day,row]=pair;
         rows.set(day,row);
-        entries.get(day); // Validate the date and record, even if today moved back.
+        const entry=entries.get(day); // Validate even if today moved back.
+        if(data.version===1 && entry.potential) throw new Error("Unsupported v1 record");
       }
     }catch{
       rows.clear();
@@ -59,7 +61,7 @@ const localDiary=(host,checkIns,today)=>{
       const storage=host.localStorage;
       if(storage.getItem(key)!==snapshot) return "stale";
       if(change(next)!==true) return false;
-      const value=JSON.stringify({version:1,rows:[...staged]});
+      const value=JSON.stringify({version:2,rows:[...staged]});
       storage.setItem(key,value);
       snapshot=value;
       rows=staged;

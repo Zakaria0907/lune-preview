@@ -104,14 +104,14 @@ window.onload=async()=>{
   await rollToMay();
   assert(find('.day[aria-label*="May 10, 2026"][aria-current=date][aria-pressed=true]'),'Today selects May 10');
   click('#selectDays');
-  assert(find('.demo').getClientRects().length,'local trial notice during selection');
+  assert(!find('.demo').textContent && !find('#entry .sample').textContent,'status slots start empty');
   click('.day[aria-label*="May 7, 2026"]');click('.day[aria-label*="May 9, 2026"]');
   click('#prev');
   await rollToMay();
   assert(find('.day[aria-label*="May 7, 2026"][aria-pressed=true]') &&
     find('.day[aria-label*="May 9, 2026"][aria-pressed=true]') &&
     find('.day[aria-current=date][aria-pressed=false]'),'Today keeps both picks without adding today');
-  assert(find('.day[aria-label*="May 11, 2026"]:disabled'),'future days stay disabled');
+  assert(find('.day[aria-label*="May 11, 2026"]:enabled'),'future days can be picked');
   await confirmWrite(find('#mark'));
   assert(find('#dateInfo').textContent==='Period','no inferred cycle for logged day');
   click('#today');
@@ -138,16 +138,44 @@ window.onload=async()=>{
   click('#today');
   assert(find('#dateInfo').textContent==='Period' && win.document.querySelectorAll('.day.period').length===2,
     'reopen with a new URL version keeps exactly the two saved days');
+  const may=n=>`.day[aria-label*="May ${n}, 2026"]`;
+  click('#selectDays');click(may(8));click(may(11));
+  assert(find('#mark').textContent==='Mark days' && find('#dateInfo').textContent==='1 period · 1 potential','mixed preview');
+  await confirmWrite(find('#mark'));
+  assert(find(may(8)+'.period') && find(may(11)+'.potential:not(.period)'),'one save, separate marks');
+  click('#selectDays');click(may(8));click(may(11));click(may(12));
+  assert(find('#mark').textContent==='Unmark all','any mark switches the action');
+  await confirmWrite(find('#mark'));
+  assert(!find(may(8)+'.period') && !find('.potential') && find(may(9)+'.period'),'only selected marks cleared');
+  click(may(10));click('#log');
+  while(!find(may(10)+'.potential')) await new Promise(requestAnimationFrame);
+  assert(!find('#entry').open && find('#log span').textContent==='Clear potential','single future action');
   const before=localStorage.getItem('loom.check-ins');
-  click('#selectDays');click('.day[aria-label*="May 8, 2026"]');
+  click('#selectDays');click(may(8));click(may(11));
   let grant;
   win.navigator.locks.request=(name,options,callback)=>{grant=()=>callback({name})};
   click('#mark');
-  now='2026-05-10T00:01:00Z';
+  now='2026-05-11T00:01:00Z';
   grant();
   assert(!find('#mark').hidden && find('.day[aria-label*="May 8, 2026"][aria-pressed=true]') &&
     find('.demo[data-warning]') && localStorage.getItem('loom.check-ins')===before,
     'midnight while waiting to save keeps the selection and shows a warning');
+  assert(find('#mark').textContent==='Mark period' && find(may(10)+'.potential'),'refresh the preview, never auto-confirm');
+  click('#selectDays');click(may(10));click('#log');
+  assert(!find('#clearOption').hidden && !find('#period').checked,'manual decision after the day passes');
+  click('[value=None]');click(save);grant();
+  assert(find(may(10)+'.potential') && find('#summary').textContent==='No pain','unrelated check-in keeps pink');
+  click('#log');click('#clearPotential');click('#period');
+  assert(!find('#clearPotential').checked,'confirm and clear are exclusive');
+  click(save);grant();
+  assert(find(may(10)+'.period:not(.potential)') && find('#summary').textContent==='No pain','manual confirmation keeps details');
+  click('#selectDays');click(may(12));
+  const space=repeat=>find('#mark').dispatchEvent(new win.KeyboardEvent('keydown',{key:' ',bubbles:true,repeat}));
+  grant=null;
+  space(false);
+  now='2026-05-12T00:01:00Z';
+  space(true);space(true);click('#mark');
+  assert(!grant && find('#mark').textContent==='Mark period','held Space cannot approve a different action after midnight');
   result.textContent='PASS';
 };
 </script>
