@@ -86,3 +86,26 @@
 - `./check` and all three fixtures passed in mobile WebKit and Chromium at 320, 375 and 390 px. Verified the cover, tap, empty calendar and simulated focus return. At 390 px the simulated idle timer kept the calendar visible at 4:59 and covered it at 5:00.
 - The first probe requested a missing Chromium headless shell and shared a simulated clock with the WebKit gesture test, which failed its hold check. Using the installed Chromium channel and isolating the idle clock fixed the probe without changing the app or fixtures.
 - Next: review the local previews and test real iPhone returns and switcher snapshots. Nothing published.
+
+## Welcome to Loom
+
+- Replaced the old launch copy and opacity-only reveal with a 600 ms animation carrying the existing ribbon into the header. Keep the same modal guard and instant reduced-motion path. No video or extra assets.
+- Inspected WebKit 390 px initial and in-flight frames. `./check` passed on the staged site. Next: integrated calendar, privacy and gesture verification.
+
+## Continuous calendar and faster painting
+
+- A five-week native scroll window now follows the center week, with month labels on both sides of the boundary, one button per civil day, and up/down month shortcuts. Rebase before the ends of the scroll track. A 240 ms hold wins only while still. Paint only crossed cells, including those passing under a stationary edge drag. Release previews; only Mark period writes. Keep the existing in-memory Map and record shape, including all earlier check-in details. No storage or release changes.
+- Fixed four issues found in browser checks: fractional CSS grid rows accumulated up to 12.5 px error (round the step); a queued programmatic scroll cancelled a new hold (check actual displacement); cold WebKit could measure a zero-height wheel and show Invalid Date (initialize at load); rounding back after edge release hid the newest painted week (keep it visible). The cross-year fixture scrolls to expose the sixth row of December 2024 before dragging.
+- `./check` and all three fixtures passed in WebKit and Chromium. Isolated 320/375/390 and desktop probes covered both motions, interrupted opening, draft and held Enter safety, fictional records before and after cross-year confirmation, future blocking, stationary edge scrolling, origin rebasing and keyboard navigation. Chromium touch simulation distinguished flick from hold. No existing browser or records accessed.
+- Next: review locally and test physical iPhone scrolling, hold threshold, switches and snapshots before considering publication. The preview still resets on refresh.
+
+## Keep edge painting inside the calendar
+
+- Review found that dragging below the calendar and moving sideways could paint dates in the new column. WebKit reproduced three crossed dates becoming five because the outside pointer was clamped onto the grid. Stop edge movement outside the viewport and sample only the actual pointer position. Added the regression to the period fixture.
+- `./check` passed. The same off-grid pause kept exactly the original three dates in WebKit and Chromium. Next: physical iPhone review before any publication.
+
+## Calendar and check-in model integration
+
+- The wheel now passes absolute civil days directly to the check-in model. Stable choice IDs are separate from display labels. The tab adapter preserves sparse period marks and full records, refuses unsupported records and adds no persistence. The welcome screen keeps the named full-screen button and 600 ms ribbon travel without the visible prompt.
+- Added a Dec 31 → Jan 1 browser regression preserving time, two moods and explicit No pain after confirmation. Independent review found no blockers. `./check` passed (4 tests, 10 assets), as did all three fixtures in WebKit and Chromium. Inspected 320/375/390 and desktop renders; checked keyboard, edge painting, interruption, idle and Chromium touch emulation. A temporary probe first compared JSON keys in the wrong order; corrected its expectation and reran both engines successfully.
+- Next: physical iPhone gesture and switch checks before considering publication. Only fictional records in isolated sessions were tested. Nothing published.

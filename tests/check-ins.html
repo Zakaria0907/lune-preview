@@ -48,7 +48,7 @@ window.onload=async()=>{
   assert(find('#dateInfo').textContent==='Evening','saved to displayed day');
   click('#today');
   assert(find('#dateTitle').textContent==='Today, Apr 2' && find('#dateInfo').textContent==='No entry','new day blank');
-  click('[data-offset="0"]');
+  click('.day[aria-label*="April 1, 2026"]');
   click('#log');
   click('[value=Evening]');
   assert(find(save).disabled,'clearing final choice cannot save');
@@ -69,7 +69,7 @@ window.onload=async()=>{
   click('#today');
   click('#selectDays');
   assert(find('.demo').getClientRects().length,'reset notice during selection');
-  click('[data-offset="6"]');click('[data-offset="8"]');click('#mark');
+  click('.day[aria-label*="May 7, 2026"]');click('.day[aria-label*="May 9, 2026"]');click('#mark');
   assert(find('#dateInfo').textContent==='Period','no inferred cycle for logged day');
   click('#today');
   offset=1;

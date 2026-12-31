@@ -10,57 +10,118 @@ const monthOf = (day,n=0) => {
 const weekday = day => (new Date(day*dayMs).getUTCDay()+6)%7;
 const format = (day,options) => new Date(day*dayMs).toLocaleDateString("en-US",{...options,timeZone:"UTC"});
 const full = date => format(date,{weekday:"long",year:"numeric",month:"long",day:"numeric"});
-const periods = ["Morning","Afternoon","Evening"];
-const painLabel = value => value==="None"?"No pain":value?value+" pain":"";
-let today=localDay(), selected=today, month=monthOf(today);
+const labels={
+  Morning:"Morning",Afternoon:"Afternoon",Evening:"Evening",
+  Calm:"Calm",Happy:"Happy",Low:"Low",Tense:"Tense",
+  None:"No pain",Mild:"Mild pain",Moderate:"Moderate pain",Severe:"Severe pain"
+};
+let today=localDay(), selected=today;
 let picked=null, cursor;
-const entries = new Map();
+const entries=checkIns(tabStore(),()=>today);
 const small = matchMedia("(max-width: 540px)");
 const mid = matchMedia("(max-width: 400px)");
-let formDay;
+let formDay, confirmingDelete;
 
-function drawCalendar(){
-  $("month").innerHTML=format(month,{month:"long"})+"<span> "+format(month,{year:"numeric"})+"</span>";
-  const start=weekday(month);
-  const n=Math.ceil((start+monthOf(month,1)-month)/7)*7;
-  const first=month-start;
-  const fragment=document.createDocumentFragment();
-  for(let i=0;i<n;i++){
-    const date=first+i,off=monthOf(date)!==month,chosen=date===selected;
-    const log=off?undefined:entries.get(date), period=log?.period;
-    const el=document.createElement("button");
-    el.className="day"+(off?" off":"")+(period?" period":"")+(date>today?" future":"");
-    el.type="button";
-    el.tabIndex=chosen?0:-1;
-    el.dataset.offset=String(i-start);
-    const details=[log?.when?.toLowerCase(),period?"period logged":log?"check-in":""];
-    el.setAttribute("aria-label",[full(date),...details].filter(Boolean).join(", "));
-    el.setAttribute("aria-pressed",String(chosen));
-    if(date===today) el.setAttribute("aria-current","date");
-    el.innerHTML=`<span class="disc">${date-monthOf(date)+1}</span>`;
-    el.addEventListener("click",()=>{
-      if(!el.isConnected) return;
-      if(!picked){choose(date,true);return}
-      cursor=i-start;
-      if(!picked.delete(cursor)) picked.add(cursor);
-      preview();
-      focusCursor();
-    });
-    fragment.append(el);
+// A five-week viewport over a moving origin. Keep the native scroller and
+// the touched button alive as weeks enter and leave the rendered window.
+const wheel=$("wheel"), days=$("days");
+const monday=date=>date-weekday(date);
+const center=1000;
+let origin, row, first, visibleMonth, settle;
+function dayButton(date){
+  const el=document.createElement("button");
+  const log=entries.get(date);
+  el.className="day"+(log?.period?" period":"")+(date>today?" future":"");
+  el.type="button";
+  el.dataset.day=date;
+  el.style.gridRow=1+(monday(date)-origin)/7;
+  el.style.gridColumn=1+weekday(date);
+  const details=[labels[log?.time]?.toLowerCase(),log?.period?"period logged":log?"check-in":""];
+  el.setAttribute("aria-label",[full(date),...details].filter(Boolean).join(", "));
+  if(date===today) el.setAttribute("aria-current","date");
+  const start=monthOf(date), boundary=date===start || date+1===monthOf(date,1);
+  const label=boundary?`<small>${format(date,{month:"short"})}</small>`:"";
+  el.innerHTML=`<span class="disc">${label}${date-start+1}</span>`;
+  return el;
+}
+function highlight(){
+  const active=picked?cursor:selected;
+  const tab=active>=first && active<first+35?active:first+17;
+  for(const el of days.children){
+    const date=dayOf(el);
+    el.disabled=!!picked && date>today;
+    el.tabIndex=date===tab?0:-1;
+    el.setAttribute("aria-pressed",String(picked?picked.has(date):date===selected));
   }
-  $("days").dataset.weeks=String(n/7);
-  $("days").replaceChildren(fragment);
+}
+function renderWeeks(force=false){
+  const top=origin+7*Math.round(wheel.scrollTop/row);
+  if(!force && first===top) return;
+  first=top;
+  if(!picked) $("selectDays").disabled=first>today;
+  const month=monthOf(first+17);
+  if(visibleMonth!==month){
+    visibleMonth=month;
+    $("month").innerHTML=format(month,{month:"long"})+"<span> "+format(month,{year:"numeric"})+"</span>";
+    updateDetails();
+  }
+  // Rebase before either end, without detaching an active touch target.
+  if(Math.abs(first-origin-center*7)>900*7){
+    origin=first-center*7;
+    wheel.scrollTop=center*row;
+    for(const el of days.children) el.style.gridRow=Math.max(1,1+(monday(dayOf(el))-origin)/7);
+  }
+  const from=first-21, until=first+56;
+  for(const el of [...days.children]){
+    const date=dayOf(el);
+    if((date<from || date>=until) && el!==down?.target) el.remove();
+    else el.classList.toggle("off",monthOf(date)!==month);
+  }
+  let next=days.firstElementChild;
+  for(let date=from;date<until;date++){
+    while(next && dayOf(next)<date) next=next.nextElementSibling;
+    if(next && dayOf(next)===date) continue;
+    const el=dayButton(date);
+    el.classList.toggle("off",monthOf(date)!==month);
+    days.insertBefore(el,next);
+  }
+  highlight();
+}
+function drawCalendar(top=first){
+  origin=top-center*7;
+  row=wheel.getBoundingClientRect().height/5;
+  days.replaceChildren();
+  wheel.scrollTop=center*row;
+  renderWeeks(true);
   updateDetails();
 }
+function showDay(date){
+  const start=monthOf(date);
+  const top=Math.max(monday(start),monday(date)-28);
+  drawCalendar(top);
+}
+function alignWeek(){
+  if(down) return;
+  wheel.scrollTop=Math.round(wheel.scrollTop/row)*row;
+  renderWeeks();
+}
+wheel.addEventListener("scroll",()=>{
+  if(down && !dragging && down.scroll!==wheel.scrollTop){suppressClick=true;stopStroke()}
+  renderWeeks();
+  clearTimeout(settle);
+  settle=setTimeout(alignWeek,180);
+});
 function updateDetails(){
   if(picked) return;
-  $("selectDays").disabled=month>today;
+  $("selectDays").disabled=first>today;
   const current=selected===today, log=entries.get(selected), future=selected>today;
-  const label=format(selected,{month:small.matches?"short":"long",day:"numeric"});
+  const year=date=>new Date(date*dayMs).getUTCFullYear();
+  const showYear=year(selected)!==year(today) || year(selected)!==year(visibleMonth);
+  const label=format(selected,{month:small.matches?"short":"long",day:"numeric",year:showYear?"numeric":undefined});
   const name=current?"Today":format(selected,{weekday:small.matches?"short":"long"});
   $("dateTitle").textContent=name+", "+label;
-  $("dateInfo").textContent=future?"Upcoming day":!log?"No entry":log.period?"Period":log.when||"Check-in";
-  const feelings=[...(log?.mood??[]),painLabel(log?.pain)].filter(Boolean).join(" · ");
+  $("dateInfo").textContent=future?"Upcoming day":!log?"No entry":log.period?"Period":labels[log.time]||"Check-in";
+  const feelings=[...(log?.moods??[]),log?.pain].map(id=>labels[id]).filter(Boolean).join(" · ");
   if(feelings){
     const pill=document.createElement("span");
     pill.textContent=feelings;
@@ -72,56 +133,56 @@ function updateDetails(){
   if(future) $("log").removeAttribute("aria-haspopup");
   else $("log").setAttribute("aria-haspopup","dialog");
 }
-function focusSelected(){
-  $("days").querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+const dayOf=el=>Number(el?.closest('.day')?.dataset.day);
+function focusDay(date){
+  if(date<first || date>=first+35) drawCalendar(monday(date)-14);
+  days.querySelector(`[data-day="${date}"]`).focus({preventScroll:true});
 }
 function choose(date,focus=false){
   cancelGesture();
-  if(picked) endSelection();
-  const change=month!==monthOf(date);
   selected=date;
-  if(change){
-    month=monthOf(selected);
-    drawCalendar();
-  } else {
-    for(const el of $("days").children){
-      const chosen=Number(el.dataset.offset)===selected-month;
-      el.setAttribute("aria-pressed",String(chosen));
-      el.tabIndex=chosen?0:-1;
-    }
-    updateDetails();
-  }
-  if(focus) focusSelected();
+  if(date<first || date>=first+35) showDay(date);
+  highlight();
+  updateDetails();
+  if(focus) focusDay(date);
 }
 function moveMonth(n,focus=false){
-  const target=monthOf(month,n);
-  choose(Math.min(target+selected-month,monthOf(target,1)-1),focus);
+  const target=monthOf(visibleMonth,n);
+  const date=Math.min(target+selected-monthOf(selected),monthOf(target,1)-1);
+  if(!picked) selected=date;
+  showDay(date);
+  if(focus) focusDay(date);
 }
-$("today").onclick=()=>choose(today);
+$("today").onclick=()=>{
+  if(!picked) selected=today;
+  showDay(today);
+};
 $("prev").onclick=()=>moveMonth(-1);
 $("next").onclick=()=>moveMonth(1);
-$("days").addEventListener("keydown",e=>{
-  const week=weekday(picked?month+cursor:selected);
+days.addEventListener("click",e=>{
+  const date=dayOf(e.target);
+  if(!Number.isFinite(date)) return;
+  if(!picked){choose(date,true);return}
+  if(date>today) return;
+  cursor=date;
+  if(!picked.delete(date)) picked.add(date);
+  preview();
+  focusDay(date);
+});
+days.addEventListener("keydown",e=>{
+  const date=dayOf(e.target),week=weekday(date);
   const diff={ArrowRight:1,ArrowLeft:-1,ArrowDown:7,ArrowUp:-7,Home:-week,End:6-week};
-  if(picked){
-    if(!Object.hasOwn(diff,e.key)) return;
-    if(validDay(cursor+diff[e.key])){cursor+=diff[e.key];preview();focusCursor()}
-  } else if(Object.hasOwn(diff,e.key)) choose(selected+diff[e.key],true);
-  else if(e.key==="PageUp"||e.key==="PageDown") moveMonth(e.key==="PageUp"?-1:1,true);
+  if(Object.hasOwn(diff,e.key)){
+    const next=date+diff[e.key];
+    if(!picked) choose(next,true);
+    else if(next<=today){cursor=next;focusDay(cursor);preview()}
+  } else if(!picked && (e.key==="PageUp"||e.key==="PageDown")) moveMonth(e.key==="PageUp"?-1:1,true);
   else return;
   e.preventDefault();
 });
-// Offsets are zero-based within the visible month. Only Mark period writes entries.
-const validDay = offset => offset>=0 && month+offset<monthOf(month,1) && month+offset<=today;
-const offsetOf = el => Number(el?.closest('.day')?.dataset.offset);
 function preview(){
   const count=picked.size;
-  for(const el of $("days").children){
-    const offset=offsetOf(el);
-    el.disabled=!validDay(offset);
-    el.tabIndex=offset===cursor?0:-1;
-    el.setAttribute("aria-pressed",String(picked.has(offset)));
-  }
+  highlight();
   $("days").classList.add("selecting");
   $("summary").hidden=$("log").hidden=true;
   $("mark").hidden=false;
@@ -131,9 +192,7 @@ function preview(){
   $("dateInfo").textContent="Tap or hold & drag";
 }
 function endSelection(){
-  clearTimeout(timer);
-  down=null;
-  dragging=false;
+  stopStroke();
   picked=null;
   $("days").classList.remove("selecting");
   $("summary").hidden=$("log").hidden=false;
@@ -141,107 +200,128 @@ function endSelection(){
   $("selectDays").querySelector("span").textContent="Select days";
   drawCalendar();
 }
-function focusCursor(){
-  $("days").querySelector(`[data-offset="${cursor}"]`).focus({preventScroll:true});
-}
 $("selectDays").onclick=()=>{
   if(picked){endSelection();return}
-  if(month>today) return;
+  if(first>today) return;
   picked=new Set();
-  cursor=selected>today?today-month:selected-month;
+  cursor=selected>=first && selected<first+35 && selected<=today?selected:Math.min(first+17,today);
   preview();
-  focusCursor();
+  focusDay(cursor);
 };
 $("mark").onclick=()=>{
   if(!picked?.size || dragging) return;
-  for(const offset of picked){
-    selected=month+offset;
-    entries.set(selected,{...entries.get(selected),period:true});
-  }
+  if(!entries.markPeriod(picked)) return;
+  selected=[...picked].at(-1);
   endSelection();
-  focusSelected();
+  focusDay(selected);
 };
 document.addEventListener("keydown",e=>{
   if(cover.open || e.key!=="Escape" || $("about").open) return;
   if(down) suppressClick=true;
-  if(picked){endSelection();focusSelected()}
+  if(picked){endSelection();focusDay(selected)}
   else cancelGesture();
 });
 
-// Keep native vertical scrolling and horizontal month swipes until the hold wins.
-const calendar=$("calendar");
-let down, timer, dragging=false, suppressClick=false;
-function cancelGesture(){
+// Leave vertical panning to the browser unless a stationary hold wins.
+let down, timer, dragging=false, suppressClick=false, frame, lastFrame;
+function stopStroke(){
   clearTimeout(timer);
+  cancelAnimationFrame(frame);
   down=null;
+  dragging=false;
+}
+function cancelGesture(){
   if(dragging) endSelection();
+  else stopStroke();
 }
 function begin(point,target){
-  down={x:point.clientX,y:point.clientY};
-  const start=offsetOf(target);
-  if(!validDay(start)) return;
+  const start=dayOf(target);
+  if(!(start<=today)) return;
+  down={x:point.clientX,y:point.clientY,scroll:wheel.scrollTop,target:target.closest('.day')};
   timer=setTimeout(()=>{
     dragging=suppressClick=true;
     cursor=start;
     picked??=new Set();
     picked.add(start);
     preview();
-  },400);
+  },240);
+}
+function paint(x,y){
+  const date=dayOf(document.elementFromPoint(x,y));
+  if(date<=today){cursor=date;picked.add(date)}
+}
+function scrollEdge(now){
+  const {top,bottom,left,right}=wheel.getBoundingClientRect();
+  const {x,y}=down;
+  if(x<left || x>=right || y<top || y>=bottom) return;
+  const edge=row*.43;
+  const speed=Math.min(1,Math.max(0,(y-bottom+edge)/edge))-Math.min(1,Math.max(0,(top+edge-y)/edge));
+  if(!speed) return;
+  const before=wheel.scrollTop;
+  wheel.scrollTop+=Math.sign(speed)*Math.max(1,Math.abs(speed)*row*Math.min(50,now-lastFrame)/200);
+  renderWeeks();
+  if(wheel.scrollTop!==before){
+    const previous=cursor;
+    paint(x,y);
+    if(previous!==cursor) preview();
+  }
+  lastFrame=now;
+  frame=requestAnimationFrame(scrollEdge);
 }
 function move(point){
   if(!down) return;
   const {clientX:x,clientY:y}=point;
+  const dx=x-down.x,dy=y-down.y;
   if(!dragging){
-    if(Math.hypot(x-down.x,y-down.y)>9) clearTimeout(timer);
+    if(Math.hypot(dx,dy)>9){suppressClick=true;stopStroke()}
     return;
   }
   // Sample the stroke between sparse move events, never a span of dates.
-  const dx=x-down.x,dy=y-down.y,steps=Math.ceil(Math.hypot(dx,dy)/12);
+  const steps=Math.ceil(Math.hypot(dx,dy)/12);
   const previous=cursor;
-  for(let i=1;i<=steps;i++){
-    const offset=offsetOf(document.elementFromPoint(down.x+dx*i/steps,down.y+dy*i/steps));
-    if(validDay(offset)){cursor=offset;picked.add(offset)}
-  }
-  down={x,y};
+  for(let i=1;i<=steps;i++) paint(down.x+dx*i/steps,down.y+dy*i/steps);
+  down.x=x;down.y=y;
   if(cursor!==previous) preview();
+  cancelAnimationFrame(frame);
+  lastFrame=performance.now();
+  frame=requestAnimationFrame(scrollEdge);
 }
 function release(point){
-  clearTimeout(timer);
-  if(dragging){
-    move(point);
-    dragging=false;
-    $("mark").disabled=false;
-  }
-  down=null;
+  if(!dragging){stopStroke();return}
+  move(point);
+  stopStroke();
+  $("mark").disabled=false;
+  // Keep the last painted cell visible if it just entered at either edge.
+  if(cursor>=first-7 && cursor<first) wheel.scrollTop-=row/2;
+  if(cursor>=first+35 && cursor<first+42) wheel.scrollTop+=row/2;
+  alignWeek();
 }
-calendar.addEventListener("contextmenu",e=>e.preventDefault());
+wheel.addEventListener("contextmenu",e=>e.preventDefault());
 document.addEventListener("pointerdown",e=>{
   suppressClick=false;
   if(!e.isPrimary){cancelGesture();return}
-  if(e.pointerType!=="touch" && e.button===0 && calendar.contains(e.target)) begin(e,e.target);
+  if(e.pointerType!=="touch" && e.button===0 && wheel.contains(e.target)) begin(e,e.target);
 });
 window.addEventListener("pointermove",e=>{if(e.pointerType!=="touch") move(e)});
 window.addEventListener("pointerup",e=>{if(e.pointerType!=="touch") release(e)});
 window.addEventListener("pointercancel",e=>{if(e.pointerType!=="touch") cancelGesture()});
-calendar.addEventListener("click",e=>{
+wheel.addEventListener("click",e=>{
   if(suppressClick && e.detail) e.stopPropagation();
 },true);
-calendar.addEventListener("touchstart",e=>{
+wheel.addEventListener("touchstart",e=>{
   if(e.touches.length===1) begin(e.touches[0],e.target);
   else cancelGesture();
 },{passive:true});
-calendar.addEventListener("touchmove",e=>{
-  if(dragging && e.cancelable) e.preventDefault();
+wheel.addEventListener("touchmove",e=>{
+  if(dragging && !e.cancelable){cancelGesture();return}
+  if(dragging) e.preventDefault();
   move(e.touches[0]);
 },{passive:false});
-calendar.addEventListener("touchcancel",cancelGesture);
-calendar.addEventListener("touchend",e=>{
+wheel.addEventListener("touchcancel",cancelGesture);
+wheel.addEventListener("touchend",e=>{
   if(!down) return;
-  const point=e.changedTouches[0],dx=point.clientX-down.x,dy=point.clientY-down.y;
-  const swipe=!picked && Math.abs(dx)>55 && Math.abs(dx)>Math.abs(dy)*1.7;
-  if((dragging || swipe) && e.cancelable) e.preventDefault();
-  release(point);
-  if(swipe) moveMonth(dx<0?1:-1);
+  if(dragging && e.cancelable) e.preventDefault();
+  release(e.changedTouches[0]);
 },{passive:false});
 $("guide").onclick=()=>$("about").showModal();
 $("done").onclick=()=>$("about").close();
@@ -250,7 +330,7 @@ for(const dialog of [$("about"),$("entry")]){
   dialog.addEventListener("click",e=>{if(e.target===dialog) dialog.close()});
 }
 function limitMoods(){
-  const full=$("feelings").querySelectorAll("[name=mood]:checked").length>=2;
+  const full=$("feelings").querySelectorAll("[name=mood]:checked").length>=entries.maxMoods;
   for(const mood of $("logForm").elements.namedItem("mood")) mood.disabled=full&&!mood.checked;
 }
 function openEntry(){
@@ -260,34 +340,40 @@ function openEntry(){
   $("logDate").textContent=full(formDay);
   $("logTitle").textContent=prev?"Edit check-in":"Daily check-in";
   $("delete").hidden=!prev;
+  confirmingDelete=false;
   $("delete").textContent="Delete";
   $("period").checked=Boolean(prev?.period);
-  function options(key,values){
-    const saved=prev?.[key];
+  function options(key,values,saved){
     const checked=value=>Array.isArray(saved)?saved.includes(value):saved===value;
-    return values.map(value=>`<label><input type="checkbox" name="${key}" value="${value}" ${checked(value)?"checked":""}><span>${key==="pain"?painLabel(value):value}</span></label>`).join("");
+    return values.map(value=>`<label><input type="checkbox" name="${key}" value="${value}" ${checked(value)?"checked":""}><span>${labels[value]}</span></label>`).join("");
   }
   $("choices").innerHTML=`
     <fieldset id="when"><legend>Time of day<small>Optional</small></legend>
-      <div class="options">${options("when",periods)}</div>
+      <div class="options">${options("when",entries.times,prev?.time)}</div>
     </fieldset>
     <fieldset id="feelings"><legend>How are you feeling?<small>Up to 2 moods</small></legend>
       <div class="options">
-        ${options("mood",["Calm","Happy","Low","Tense"])}
-        ${options("pain",["None","Mild","Moderate","Severe"])}
+        ${options("mood",entries.moods,prev?.moods)}
+        ${options("pain",entries.pains,prev?.pain)}
       </div>
     </fieldset>`;
   limitMoods();
   updateSave();
   $("entry").showModal();
 }
+function draft(){
+  const form=new FormData($("logForm"));
+  return {time:form.get("when"),period:form.has("period"),moods:form.getAll("mood"),pain:form.get("pain")};
+}
 function updateSave(){
   const future=formDay>today;
-  $("logForm").querySelector("[type=submit]").disabled=future||!$("logForm").querySelector(":checked");
+  $("delete").disabled=future;
+  $("logForm").querySelector("[type=submit]").disabled=!entries.canSave(formDay,draft());
   $("logForm").querySelector(".sample").textContent=future?"This date is now in the future. You can’t save it yet.":"Preview only. Changes reset on refresh.";
 }
 $("log").onclick=openEntry;
 $("logForm").onchange=e=>{
+  confirmingDelete=false;
   $("delete").textContent="Delete";
   const input=e.target;
   if(input.name==="mood") limitMoods();
@@ -299,19 +385,16 @@ $("logForm").onchange=e=>{
 $("logForm").onsubmit=e=>{
   e.preventDefault();
   syncDate();
-  const form=new FormData(e.currentTarget);
-  if(formDay>today || form.keys().next().done) return;
-  entries.set(formDay,{
-    when:form.get("when"),period:form.has("period"),mood:form.getAll("mood"),pain:form.get("pain")
-  });
+  if(!entries.save(formDay,draft())) return;
   $("entry").close();
   drawCalendar();
 };
 $("delete").onclick=()=>{
-  if($("delete").textContent==="Delete"){
+  if(!confirmingDelete){
+    confirmingDelete=true;
     $("delete").textContent="Confirm delete";return;
   }
-  entries.delete(formDay);
+  if(!entries.remove(formDay)) return;
   $("entry").close();
   drawCalendar();
 };
@@ -323,8 +406,8 @@ function syncDate(){
   const follow=today===selected&&!$("entry").open;
   today=day;
   if($("entry").open) updateSave();
-  if(follow){selected=today;month=monthOf(today)}
-  drawCalendar();
+  if(follow){selected=today;showDay(today)}
+  else drawCalendar();
 }
 
 // Check for timezone changes each minute, waking earlier at local midnight.
@@ -337,7 +420,6 @@ function watchDate(){
 watchDate();
 small.addEventListener("change",updateDetails);
 mid.addEventListener("change",updateDetails);
-drawCalendar();
 
 // Stack above any open sheet without closing it or discarding its draft.
 const cover=$("cover");
@@ -354,6 +436,7 @@ function conceal(){
   coverEnter=true;
   cancelGesture();
   $("reveal").classList.remove("keyboard");
+  cover.classList.remove("opening");
   reveal?.cancel();
   reveal=null;
   if(!cover.open) cover.showModal();
@@ -395,15 +478,33 @@ $("reveal").onclick=e=>{
   if(reveal || !cover.open || (e.detail && !coverPress)) return;
   renewIdle();
   if(matchMedia("(prefers-reduced-motion: reduce)").matches){cover.close();return}
-  reveal=cover.animate([{opacity:1},{opacity:0}],{
-    duration:900,easing:"cubic-bezier(.19,1,.22,1)"
-  });
+  const logo=cover.querySelector("img");
+  const start=logo.getBoundingClientRect();
+  const end=document.querySelector(".brand img").getBoundingClientRect();
+  const x=end.left-start.left+(end.width-start.width)/2;
+  const y=end.top-start.top+(end.height-start.height)/2;
+  cover.classList.add("opening");
+  reveal=logo.animate([
+    {transform:"none"},
+    {transform:"perspective(500px) rotateY(-35deg) rotate(-12deg) scale(1.12)",offset:.22,easing:"cubic-bezier(.36,0,.16,1)"},
+    {transform:`translate(${x}px,${y}px) scale(${end.width/start.width})`}
+  ],{duration:600,fill:"forwards"});
   reveal.onfinish=e=>{
     if(e.target!==reveal) return;
     if(Date.now()>=deadline){conceal();return}
-    reveal=null;
     cover.close();
+    cover.classList.remove("opening");
+    reveal.cancel();
+    reveal=null;
   };
 };
-document.body.hidden=false;
-conceal();
+// On cold WebKit loads the deferred script can run before CSS has sized the wheel.
+window.addEventListener("load",()=>{
+  document.body.hidden=false;
+  showDay(today);
+  conceal();
+  new ResizeObserver(()=>{
+    const height=wheel.getBoundingClientRect().height;
+    if(height && row!==height/5) drawCalendar();
+  }).observe(wheel);
+});
