@@ -4,14 +4,14 @@
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
  <meta name="theme-color" content="#f8faff">
- <title>Loom — Cycle calendar</title>
+ <title>Loom</title>
  <meta name="description" content="A cycle calendar for logging periods, moods and pain.">
  <link rel="icon" type="image/svg+xml" href="mark.svg">
  <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
- <link rel="stylesheet" href="styles.css?v=84749fa50fbd">
- <script src="check-ins.js?v=2a405ec62cd9" defer></script>
- <script src="tab-store.js?v=b6b14dac9e9b" defer></script>
- <script src="calendar.js?v=4ddaa9c916b5" defer></script>
+ <link rel="stylesheet" href="styles.css?v=b6b198eff77a">
+ <script src="check-ins.js?v=adf4becf27d7" defer></script>
+ <script src="tab-store.js?v=67afc052c5a9" defer></script>
+ <script src="calendar.js?v=020c33522054" defer></script>
 <!-- Tabler Icons v3.34.1 · https://github.com/tabler/tabler-icons/tree/v3.34.1/icons/outline
 MIT License
 
@@ -47,10 +47,10 @@ SOFTWARE.
  <div class="scene" aria-hidden="true"><img src="ribbon.png" alt="" width="852" height="1846" fetchpriority="high"></div>
  <div class="calendar-view">
  <header class="branding">
-  <div class="brand"><img src="ribbon.png" width="29" height="44" alt="">Loom<span>Cycle calendar</span></div>
+  <div class="brand"><img src="ribbon.png" width="29" height="44" alt="">Loom</div>
   <button id="guide" class="guide-link" aria-haspopup="dialog">
    <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/></svg>
-   Calendar guide
+   Confused? click me!
   </button>
  </header>
  <main>
@@ -58,9 +58,9 @@ SOFTWARE.
    <div class="toolbar">
     <h1 id="month" aria-live="polite" aria-atomic="true"></h1>
     <div class="nav">
-     <button class="today-btn frosted" id="today">Today</button>
-     <button id="prev" class="arrow frosted" aria-label="Previous month"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M6 15l6 -6l6 6"/></svg></button>
-     <button id="next" class="arrow frosted" aria-label="Next month"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6l6 -6"/></svg></button>
+     <button class="today-btn action" id="today">Today</button>
+     <button id="prev" class="arrow action" aria-label="Previous month"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path id="upIcon" d="M6 15l6 -6l6 6"/></svg></button>
+     <button id="next" class="arrow action" aria-label="Next month"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path id="downIcon" d="M6 9l6 6l6 -6"/></svg></button>
     </div>
    </div>
    <div id="calendar">
@@ -69,20 +69,20 @@ SOFTWARE.
    </div>
    <div class="details">
     <div role="status" aria-atomic="true" id="selection"><h2 id="dateTitle"></h2><div id="dateInfo"></div></div>
-    <span class="key"><i class="mini"></i>Period</span>
+    <span class="key"><i class="mini"></i>Period<i class="mini dotted"></i>Potential</span>
    </div>
    <div class="actions">
     <button class="primary" id="log" aria-haspopup="dialog">
      <svg aria-hidden="true" class="icon" viewBox="0 0 24 24" id="plus"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>
-     <svg aria-hidden="true" class="icon" viewBox="0 0 24 24" id="edit" hidden><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg>
+     <svg aria-hidden="true" class="icon" viewBox="0 0 24 24" id="edit" hidden><g id="pencil"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></g></svg>
      <span>Log today</span>
     </button>
     <button class="primary" id="mark" hidden>Mark period</button>
-    <button class="frosted" id="selectDays">
+    <button class="action" id="selectDays">
      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-      <path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667z"/>
+      <g id="selectIcon"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667z"/>
       <path d="M4.012 16.737a2 2 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/>
-      <path d="M11 14l2 2l4 -4"/>
+      <path d="M11 14l2 2l4 -4"/></g>
      </svg>
      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
      <span>Select days</span>
@@ -91,14 +91,24 @@ SOFTWARE.
   </section>
  </main>
  </div>
- <p class="demo" role="status">Fictional data only · Saved in this browser</p>
+ <p class="demo" role="status"></p>
  <div id="summary" role="status" aria-atomic="true"></div>
  <dialog id="about" aria-labelledby="guideTitle">
   <div class="sheet">
    <div class="dialog-header"><h2 id="guideTitle">Your calendar</h2><button class="close" aria-label="Close calendar guide"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button></div>
-   <div class="color-note"><i class="mini"></i><span>A full red ring marks a logged period, whatever the time.</span></div>
-   <p>Tap a date to see your check-in below the calendar. You can log up to two moods and one pain level. Time is optional too. Tap a choice again to clear it.</p>
-   <p>Hold a date and drag to select only the days you cross. Lift to pause, then hold and drag again or tap days to add or remove them. You can also start with Select days. Drag to the top or bottom to keep selecting across months. Tap Mark period to save. Existing check-ins keep their details.</p>
+   <ul class="guide-list" role="list">
+    <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#upIcon" y="-4"/><use href="#downIcon" y="4"/></svg><span>Switch months or scroll by week.</span></li>
+    <li><i aria-hidden="true" class="example now">8</i><span>Tap <b>Today</b> to return to the dot.</span></li>
+    <li><i aria-hidden="true" class="example picked">9</i><span>Tap a date for details. Dark fill or rim means selected.</span></li>
+    <li><i aria-hidden="true" class="example confirmed">10</i><span>Red means confirmed bleeding. Turn on <b>Period logged</b> for today or a past day, then save.</span></li>
+    <li><i aria-hidden="true" class="example dotted">11</i><span>Pink dots mean possible bleeding, not a prediction. On future dates, tap <b>Mark potential</b> or <b>Clear potential</b>.</span></li>
+    <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#selectIcon"/></svg><span>Tap <b>Select days</b> or hold and drag over just the dates you want. Drag to the top or bottom to scroll. Lift to pause. Tap to adjust.</span></li>
+    <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span>Check the count. Tap <b>Mark period</b>, <b>Mark potential</b> or <b>Mark days</b> for both. Any marks? <b>Unmark all</b> clears only selected marks, not details.</span></li>
+    <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6l-12 12M6 6l12 12"/></svg><span><b>Cancel</b> drops the preview without saving.</span></li>
+    <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Log a time, up to two moods and a pain level (even <b>No pain</b>). All are optional. Tap again to deselect, then <b>Save check-in</b>.</span></li>
+    <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#pencil"/></svg><span>When a pink day arrives, edit it to <b>Confirm bleeding</b> or <b>Clear potential</b>, then save. Leave both off to keep the dots.</span></li>
+    <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg><span><b>Delete</b> then <b>Confirm delete</b> removes the entire check-in.</span></li>
+   </ul>
    <p class="sample">Use fictional data only. Entries are saved in this browser. Other pages on this site can read them. Clearing site data deletes them. Safari and the Home Screen app may keep separate entries.</p>
    <button class="primary wide" id="done">Got it</button>
   </div>
@@ -110,8 +120,9 @@ SOFTWARE.
    </div>
    <p id="logDate"></p>
    <label class="period-toggle"><input type="checkbox" name="period" id="period"><span>Period logged</span></label>
+   <label class="period-toggle" id="clearOption" hidden><input type="checkbox" name="clearPotential" id="clearPotential"><span>Clear potential</span></label>
    <div id="choices"></div>
-   <p class="sample" role="status">Fictional data only · Saved in this browser</p>
+   <p class="sample" role="status"></p>
    <div class="form-actions">
     <button type="button" id="delete" hidden>Delete</button>
     <button type="submit" class="primary wide">Save check-in</button>

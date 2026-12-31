@@ -123,9 +123,17 @@ window.onload=async()=>{
   wheel.dispatchEvent(new PointerEvent('pointerup',edge));
   assert(picks().startsWith('15,22,29,36,43,50'),'stationary edge paints one column across years');
   assert(find('#month').textContent==='January 2025','heading tracks center week');
-  assert(find('.future').disabled,'future cannot be marked');
+  assert(!find('.future').disabled,'future can be selected for a potential mark');
   find('#selectDays').click();
   assert(!day(50).classList.contains('period'),'edge drag can be cancelled');
+  find('#next').click();
+  const future=Number(find('.day:not(.off)').dataset.day)-start+1;
+  pointer('pointerdown',future+4);
+  await hold();
+  pointer('pointerup',future+11);
+  assert(find('#mark').textContent==='Mark potential' && !dates('.potential'),'future hold previews only');
+  await confirmWrite(find('#mark'));
+  assert(dates('.potential')===[future+4,future+11].join() && !dates('.period.future'),'future drag saves only touched potential dates');
   result.textContent='PASS';
 };
 </script>
