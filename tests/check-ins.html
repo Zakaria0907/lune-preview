@@ -52,6 +52,15 @@ window.onload=async()=>{
     'ordinary period save needs no first day or time');
   click('#firstDay');
   assert(!find('#noticed').hidden && !find('[name=noticed]:checked') && !find(save).disabled,'first day without time');
+  await win.document.fonts.ready;
+  const buttons=[...win.document.querySelectorAll('#noticed .options span')];
+  assert(buttons.map(b=>b.textContent).join()==='Morning (7:00),Afternoon (13:00),Evening (19:00),Night (1:00)',
+    'first-notice labels include the clock examples');
+  for(const button of buttons){
+    const text=win.document.createRange();text.selectNodeContents(button);
+    assert(text.getClientRects().length===1 && text.getBoundingClientRect().width<button.getBoundingClientRect().width,
+      'first-notice label fits on one line at 320px');
+  }
   click('[value=Morning]');
   click('[value=Night]');
   assert(!find('[value=Morning]').checked && find('[value=Night]').checked,'one first-notice time');
@@ -250,7 +259,8 @@ window.onload=async()=>{
   });
   now='2026-01-01T12:00:00Z';win.Date=clock;
   await enter();click('#today');click('#log');
-  assert(find('#when [value=Evening]').checked && find('#noticed').hidden,'previous time stays separate');
+  assert(find('#when [value=Evening]').checked && find('#when [value=Evening]+span').textContent==='Evening' &&
+    find('#noticed').hidden,'previous time stays separate');
   click('#when [value=Morning]');
   assert(localStorage.getItem('loom.check-ins')===v1,'no writes on open or draft');
   assert(new win.FormData(find('#logForm')).getAll('mood').join()==='Low,Calm','form order differs');

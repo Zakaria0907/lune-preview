@@ -10,8 +10,11 @@ const monthOf = (day,n=0) => {
 const weekday = day => (new Date(day*dayMs).getUTCDay()+6)%7;
 const format = (day,options) => new Date(day*dayMs).toLocaleDateString("en-US",{...options,timeZone:"UTC"});
 const full = date => format(date,{weekday:"long",year:"numeric",month:"long",day:"numeric"});
+const noticeLabels={
+  Morning:"Morning (7:00)",Afternoon:"Afternoon (13:00)",Evening:"Evening (19:00)",Night:"Night (1:00)"
+};
 const labels={
-  Morning:"Morning",Afternoon:"Afternoon",Evening:"Evening",Night:"Night",
+  Morning:"Morning",Afternoon:"Afternoon",Evening:"Evening",
   Irritable:"Irritable",Anxious:"Anxious",Low:"Low",Calm:"Calm",Happy:"Happy",Tense:"Tense",
   None:"No pain",Mild:"Mild",Moderate:"Moderate",Severe:"Severe",
   Nausea:"Nausea",Bloating:"Bloating",Fatigue:"Fatigue"
@@ -447,11 +450,12 @@ function openEntry(){
   $("clearOption").hidden=!prev?.potential;
   $("clearPotential").checked=false;
   function options(key,values,saved){
+    const text=key==="noticed"?noticeLabels:labels;
     // Keep historical answers in FormData even if they stop being offered on new days.
     const answers=Array.isArray(saved)?saved:saved?[saved]:[];
     return [...new Set([...values,...answers])].map(value=>{
       const name=key==="pain"?`aria-label="${painLabel(value)}"`:"";
-      return `<label><input type="checkbox" name="${key}" value="${value}" ${name} ${answers.includes(value)?"checked":""}><span>${labels[value]}</span></label>`;
+      return `<label><input type="checkbox" name="${key}" value="${value}" ${name} ${answers.includes(value)?"checked":""}><span>${text[value]}</span></label>`;
     }).join("");
   }
   $("choices").innerHTML=`
