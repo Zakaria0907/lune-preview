@@ -32,14 +32,32 @@ window.onload=async()=>{
   // Before user activation, Escape can issue a non-cancelable close request.
   assert(!('closedBy' in cover) || cover.closedBy==='none','native dismissal disabled');
   assert(!cover.dispatchEvent(new Event('cancel',{cancelable:true})),'cancel blocked');
+  if(!win.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const reveal=find('#reveal');
+    reveal.dispatchEvent(new win.PointerEvent('pointerdown',{clientX:8,clientY:16,bubbles:true}));
+    reveal.dispatchEvent(new win.MouseEvent('click',{clientX:8,clientY:16,detail:1,bubbles:true}));
+    const style=win.getComputedStyle(cover);
+    assert(style.getPropertyValue('--x')==='8px' && style.getPropertyValue('--y')==='16px','circle starts at tap');
+    const [wipe]=cover.getAnimations();
+    const blocks=['.branding','#calendar','.details','#log','#selectDays'].map(s=>find(s).getAnimations()[0]);
+    const delays=blocks.map(a=>a.effect.getTiming().delay);
+    assert(delays[0]>=wipe.effect.getTiming().duration && delays.every((t,i)=>!i || t>delays[i-1]),'blocks stagger after wipe');
+    assert(blocks.every(a=>a.effect.getTiming().easing==='ease-out' && win.getComputedStyle(a.effect.target).opacity==='0'),'no early flash');
+    for(const a of [wipe,...blocks]) a.currentTime=delays[1]+50;
+    find('#log').click();
+    assert(cover.matches(':modal') && !find('#entry').open,'no tap-through during entrances');
+    win.dispatchEvent(new Event('pagehide'));
+    assert(style.maskImage==='none' && [wipe,...blocks].every(a=>a.playState==='idle'),'hide cancels wipe and entrances');
+  }
   await enter();
+  assert(win.getComputedStyle(find('#calendar')).transform==='none','wheel has no lingering transform');
   find('#log').click();
   find('[value=Morning]').click();
   win.dispatchEvent(new Event('pagehide'));
   assert(cover.matches(':modal') && find('#entry').open,'cover over draft');
   find('#reveal').click();
   win.dispatchEvent(new Event('pagehide'));
-  assert(cover.open && !cover.classList.contains('opening') && !find('#reveal img').getAnimations().length,'hide interrupts reveal');
+  assert(cover.open && !cover.classList.contains('opening') && !cover.getAnimations().length,'hide interrupts reveal');
   await enter();
   assert(find('#entry').open && find('[value=Morning]').checked,'draft preserved');
   const save=find('[type=submit]');

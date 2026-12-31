@@ -494,6 +494,13 @@ function renewIdle(){
   clearTimeout(idleTimer);
   idleTimer=setTimeout(conceal,idleMs);
 }
+function resetReveal(){
+  cover.classList.remove("opening");
+  cover.style.removeProperty("--x");
+  cover.style.removeProperty("--y");
+  reveal?.forEach(animation=>animation.cancel());
+  reveal=null;
+}
 function conceal(){
   interrupt();
   clearTimeout(idleTimer);
@@ -501,9 +508,7 @@ function conceal(){
   coverEnter=true;
   cancelGesture();
   $("reveal").classList.remove("keyboard");
-  cover.classList.remove("opening");
-  reveal?.cancel();
-  reveal=null;
+  resetReveal();
   if(!cover.open) cover.showModal();
 }
 // Either half of a switch may be missing. Don't capture focus changes inside sheets.
@@ -543,24 +548,35 @@ $("reveal").onclick=e=>{
   if(reveal || !cover.open || (e.detail && !coverPress)) return;
   renewIdle();
   if(matchMedia("(prefers-reduced-motion: reduce)").matches){cover.close();return}
-  const logo=cover.querySelector("img");
-  const start=logo.getBoundingClientRect();
-  const end=document.querySelector(".brand img").getBoundingClientRect();
-  const x=end.left-start.left+(end.width-start.width)/2;
-  const y=end.top-start.top+(end.height-start.height)/2;
+  const box=cover.getBoundingClientRect();
+  cover.style.setProperty("--x",`${e.detail?e.clientX-box.left:box.width/2}px`);
+  cover.style.setProperty("--y",`${e.detail?e.clientY-box.top:box.height/2}px`);
   cover.classList.add("opening");
-  reveal=logo.animate([
-    {transform:"none"},
-    {transform:"perspective(500px) rotateY(-35deg) rotate(-12deg) scale(1.12)",offset:.22,easing:"cubic-bezier(.36,0,.16,1)"},
-    {transform:`translate(${x}px,${y}px) scale(${end.width/start.width})`}
-  ],{duration:600,fill:"forwards"});
-  reveal.onfinish=e=>{
-    if(e.target!==reveal) return;
+  // The trailing edge of the feather must pass even the farthest corner.
+  reveal=[cover.animate({"--radius":["0%","108%"]},{duration:450,easing:"ease-out",fill:"both"})];
+  // Return to an existing sheet in place. Otherwise show just the ribbon first.
+  if(!$("entry").open && !$("about").open){
+    for(const [selector,x,y,delay] of [
+      [".branding",0,-14,450],
+      [".toolbar, #calendar",-18,0,525],
+      [".details",16,0,600],
+      ["#log, #mark",-6,14,675],
+      ["#selectDays",6,14,720],
+      ["#summary",-10,0,770],
+      [".demo",0,10,770]
+    ]){
+      for(const block of document.querySelectorAll(selector)){
+        // Let the resting style supply the endpoint, including disabled opacity.
+        reveal.push(block.animate([{opacity:0,transform:`translate(${x}px,${y}px)`},{}],
+          {delay,duration:240,easing:"ease-out",fill:"backwards"}));
+      }
+    }
+  }
+  reveal.at(-1).onfinish=e=>{
+    if(e.target!==reveal?.at(-1)) return;
     if(Date.now()>=deadline){conceal();return}
     cover.close();
-    cover.classList.remove("opening");
-    reveal.cancel();
-    reveal=null;
+    resetReveal();
   };
 };
 // On cold WebKit loads the deferred script can run before CSS has sized the wheel.

@@ -129,3 +129,9 @@
 
 - Combined local continuity (including the midnight guard) and the calendar tab stop. The keyboard fixture patch overlapped the new asynchronous deletion check; kept the awaited deletion and placed the tab stop assertion immediately after it. Updated the combined calendar URL and checksums.
 - `./check` passed (7 tests, 10 assets). Next: independent release review, CI and live verification with fictional data. No local browser rerun or physical phone test. The shared-origin warning still applies.
+
+## Reveal from the tap
+
+- Replaced the ribbon flight with a 450 ms feathered circle through the whole welcome cover. Pointer activation uses the tap; keyboard activation starts at the center. The header, calendar, details and actions then enter from different directions with staggered ease-out timing. Open sheets resume in place instead. Reduced motion skips both phases.
+- Kept the cover modal until completion. Re-cover cancels the mask and all entrances together. Updated the cover fixture for tap origin, ordering, interruption, click blocking and wheel cleanup. Artwork, calendar logic and stored entries are unchanged.
+- `./check` passed (7 tests, 10 assets). Next: independent review, CI and live mobile WebKit and Chromium checks with fictional entries. No local browser round or physical phone test.

@@ -195,10 +195,8 @@ legend small{font-size:.83rem;color:var(--muted);font-weight:415;margin-left:6px
 #reveal img{width:min(25vw,11vh,110px);height:auto;aspect-ratio:29/44;object-fit:cover;object-position:50% 44%;mix-blend-mode:multiply;filter:saturate(1.4) contrast(1.24)}
 #welcome{font-size:min(9.5vw,9vh,50px);font-weight:390;letter-spacing:-.055em}
 #welcome strong{font-weight:630;letter-spacing:-.065em}
-#cover.opening{background:transparent}
-body:has(#cover.opening) .brand img{visibility:hidden}
-.opening .pearl{animation:part 600ms cubic-bezier(.35,0,.2,1) both}
-.opening #welcome{animation:depart 180ms ease-out both}
-@keyframes part{45%{opacity:1}to{transform:scale(1.65);opacity:0}}
-@keyframes depart{to{transform:translateY(10px);opacity:0}}
+@property --radius{syntax:"<percentage>";inherits:false;initial-value:0%}
+#cover.opening{
+  mask-image:radial-gradient(circle farthest-corner at var(--x) var(--y),transparent calc(var(--radius) - 8%),#000 var(--radius));
+}
 @keyframes drift{to{transform:translate(2%,1%) scale(1.05) rotate(3deg)}}
