@@ -12,8 +12,13 @@ window.onload=async()=>{
   const find=selector=>doc.querySelector(selector);
   find("#reveal").click();
   if(find("#cover").open) await new Promise(resolve=>find("#cover").onclose=resolve);
-  const day=n=>find(`[data-offset="${n-1}"]`);
-  const dates=selector=>Array.from(doc.querySelectorAll(selector),el=>el.textContent).join();
+  // A Tuesday Dec 31 and Wednesday Jan 1 share a row.
+  doc.defaultView.Date=class extends Date {
+    constructor(...args){super(...(args.length?args:[2025,0,22,12]))}
+  };
+  find('#today').click();
+  const day=n=>find(`.day[data-day="${start+n-1}"]`);
+  const dates=selector=>Array.from(doc.querySelectorAll(selector),el=>Number(el.dataset.day)-start+1).join();
   function assert(ok,message){
     if(!ok){result.textContent='FAIL: '+message;throw Error(message)}
   }
@@ -30,13 +35,14 @@ window.onload=async()=>{
   }
   await doc.fonts.ready;
   find('#prev').click(); // All dates in the previous month are eligible.
+  const start=Number(find(".day:not(.off)").dataset.day);
   day(10).click();
   find('#log').click();
   const details=['Evening','Calm','Happy','Moderate'];
   for(const value of details) find(`[value="${value}"]`).click();
   find('[type=submit]').click();
   const editTop=actionRow('#log');
-  const hold=()=>new Promise(resolve=>setTimeout(resolve,450));
+  const hold=()=>new Promise(resolve=>setTimeout(resolve,310));
   const picks=()=>dates('.day[aria-pressed=true]');
   pointer('pointerdown',8);
   await hold();
@@ -74,6 +80,32 @@ window.onload=async()=>{
   day(10).click();
   find('#log').click();
   assert(details.every(value=>find(`[value="${value}"]`).checked),'existing details');
+  find('#entry .close').click();
+  const wheel=find('#wheel');
+  wheel.scrollTop+=day(31).getBoundingClientRect().height;
+  await new Promise(requestAnimationFrame);
+  pointer('pointerdown',31);
+  await hold();
+  pointer('pointerup',32);
+  assert(picks()==='31,32' && dates('.period')==='10,12','new year preview only');
+  find('#mark').click();
+  assert(dates('.period')==='10,12,31,32','confirmed across years');
+  pointer('pointerdown',15);
+  await hold();
+  const box=wheel.getBoundingClientRect();
+  const x=day(15).getBoundingClientRect().right-12;
+  const edge={bubbles:true,pointerType:'mouse',isPrimary:true,clientX:x,clientY:box.bottom-1};
+  day(15).dispatchEvent(new PointerEvent('pointermove',edge));
+  const deadline=performance.now()+3000;
+  while(!day(50)?.matches('[aria-pressed=true]') && performance.now()<deadline){
+    await new Promise(requestAnimationFrame);
+  }
+  wheel.dispatchEvent(new PointerEvent('pointerup',edge));
+  assert(picks().startsWith('15,22,29,36,43,50'),'stationary edge paints one column across years');
+  assert(find('#month').textContent==='January 2025','heading tracks center week');
+  assert(find('.future').disabled,'future cannot be marked');
+  find('#selectDays').click();
+  assert(!day(50).classList.contains('period'),'edge drag can be cancelled');
   result.textContent='PASS';
 };
 </script>

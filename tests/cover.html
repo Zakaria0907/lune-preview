@@ -26,6 +26,7 @@ window.onload=async()=>{
     if(cover.open) await new Promise(resolve=>cover.onclose=resolve);
   }
   assert(cover.matches(':modal'),'covered on launch');
+  assert(find(".day[aria-current=date]") && !find("#month").textContent.includes("Invalid"),"wheel initialized under cover");
   // Before user activation, Escape can issue a non-cancelable close request.
   assert(!('closedBy' in cover) || cover.closedBy==='none','native dismissal disabled');
   assert(!cover.dispatchEvent(new Event('cancel',{cancelable:true})),'cancel blocked');
@@ -36,7 +37,7 @@ window.onload=async()=>{
   assert(cover.matches(':modal') && find('#entry').open,'cover over draft');
   find('#reveal').click();
   win.dispatchEvent(new Event('pagehide'));
-  assert(cover.open && !cover.getAnimations().length,'hide interrupts reveal');
+  assert(cover.open && !cover.classList.contains('opening') && !find('#reveal img').getAnimations().length,'hide interrupts reveal');
   await enter();
   assert(find('#entry').open && find('[value=Morning]').checked,'draft preserved');
   const save=find('[type=submit]');

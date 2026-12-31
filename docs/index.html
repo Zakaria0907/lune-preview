@@ -8,8 +8,8 @@
  <meta name="description" content="A cycle calendar for logging periods, moods and pain.">
  <link rel="icon" type="image/svg+xml" href="mark.svg">
  <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
- <link rel="stylesheet" href="styles.css?v=a6a44aa8f40e">
- <script src="calendar.js?v=4f99e0c0165a" defer></script>
+ <link rel="stylesheet" href="styles.css?v=18dfd01cd4e6">
+ <script src="calendar.js?v=4da37a6825c1" defer></script>
 <!-- Tabler Icons v3.34.1 · https://github.com/tabler/tabler-icons/tree/v3.34.1/icons/outline
 MIT License
 
@@ -58,13 +58,13 @@ SOFTWARE.
     <h1 id="month" aria-live="polite" aria-atomic="true"></h1>
     <div class="nav">
      <button class="today-btn frosted" id="today">Today</button>
-     <button id="prev" class="arrow frosted" aria-label="Previous month"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M15 6l-6 6l6 6"/></svg></button>
-     <button id="next" class="arrow frosted" aria-label="Next month"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M9 6l6 6l-6 6"/></svg></button>
+     <button id="prev" class="arrow frosted" aria-label="Previous month"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M6 15l6 -6l6 6"/></svg></button>
+     <button id="next" class="arrow frosted" aria-label="Next month"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6l6 -6"/></svg></button>
     </div>
    </div>
    <div id="calendar">
     <div class="weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
-    <div id="days" role="group" aria-label="Calendar dates"></div>
+    <div id="wheel" tabindex="-1"><div id="days" role="group" aria-label="Calendar dates"></div></div>
    </div>
    <div class="details">
     <div role="status" aria-atomic="true" id="selection"><h2 id="dateTitle"></h2><div id="dateInfo"></div></div>
@@ -97,7 +97,7 @@ SOFTWARE.
    <div class="dialog-header"><h2 id="guideTitle">Your calendar</h2><button class="close" aria-label="Close calendar guide"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button></div>
    <div class="color-note"><i class="mini"></i><span>A full red ring marks a logged period, whatever the time.</span></div>
    <p>Tap a date to see your check-in below the calendar. You can log up to two moods and one pain level. Time is optional too. Tap a choice again to clear it.</p>
-   <p>Hold a date and drag to select only the days you cross. Lift to pause, then hold and drag again or tap days to add or remove them. You can also start with Select days. Stay within one month and tap Mark period to save. Existing check-ins keep their details.</p>
+   <p>Hold a date and drag to select only the days you cross. Lift to pause, then hold and drag again or tap days to add or remove them. You can also start with Select days. Drag to the top or bottom to keep selecting across months. Tap Mark period to save. Existing check-ins keep their details.</p>
    <p class="sample">Your check-ins stay in this tab and reset on refresh.</p>
    <button class="primary wide" id="done">Got it</button>
   </div>
