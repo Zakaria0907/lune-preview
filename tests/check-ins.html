@@ -49,11 +49,28 @@ window.onload=async()=>{
   click('[value=Morning]');
   click('[value=Evening]');
   assert(!find('[value=Morning]').checked && !find(save).disabled,'explicit time only');
+  // Simulate a missing handler. Never aim the fallback GET at a real site.
+  const form=find('#logForm'), handler=form.onsubmit, url=win.location.href;
+  form.action='https://submit.invalid/';
+  form.onsubmit=null;
+  const violation=await new Promise(resolve=>{
+    win.document.addEventListener('securitypolicyviolation',resolve,{once:true});
+    setTimeout(resolve,1500);
+    click(save);
+  });
+  assert(violation?.effectiveDirective==='form-action' && violation.disposition==='enforce',
+    'browser blocks an unhandled form submission');
+  assert(win.location.href===url && find('#entry').open && find('[value=Evening]').checked &&
+    localStorage.getItem('loom.check-ins')===null,'no navigation or write, draft still open');
+  form.removeAttribute('action');
+  form.onsubmit=handler;
   now='2026-04-02T04:00:08Z';
   win.dispatchEvent(new Event('focus'));
   await enter();
   await confirmWrite(find(save));
-  assert(find('#dateInfo').textContent==='Evening','saved to displayed day');
+  assert(win.location.href===url && find('#dateInfo').textContent==='Evening' &&
+    JSON.parse(localStorage.getItem('loom.check-ins')).rows[0][1].when==='Evening',
+    'handler saves the draft locally to the displayed day without navigating');
   click('#today');
   assert(find('#dateTitle').textContent==='Today, Apr 2' && find('#dateInfo').textContent==='No entry','new day blank');
   click('.day[aria-label*="April 1, 2026"]');

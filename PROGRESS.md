@@ -167,3 +167,9 @@
 - Disabling multiply on the published cover exposed the white rectangle in mobile WebKit and Chromium. The original artwork was opaque even inside the loop. Use a 348 × 528 transparent crop of `ribbon.png` for the welcome screen only, with the color treatment in the PNG instead of a filter or blend mode. Keep the same 29:44 framing and size. Version the new image and stylesheet.
 - Removed the upper and lower backgrounds and the opening separately. The first cut left pale pixels where the ribbon meets the frame; corrected the edge transparency and checked against pearl and dark backgrounds. Added a cover fixture assertion for transparent pixels and visible ribbon ends; the old production image failed it in both engines.
 - `./check` passed (16 tests and 11 assets). Next: independent review, CI and production verification of the ribbon, reveal and return. No physical iPhone test.
+
+## Block browser form submissions
+
+- Local saves already cancel the browser's default GET. Added an early `form-action 'none'` policy so a missing handler cannot turn answers into a navigation. No changes to the save handler, storage, artwork or other resource policies. This is preventive; no observed leak.
+- With the handler deliberately removed, the old page failed the new check-in regression in mobile WebKit and Chromium. Intercepted the fictional submission to a reserved `.invalid` host before it reached the network. A synthetic `about:blank` target bypassed the policy in Chromium, so the test uses HTTPS and checks an enforced violation, an intact draft, then a normal local save.
+- The new `./check` guard rejected the old HTML. `./check` passed after the fix (16 tests and 11 assets). Next: independent review, CI and live checks with isolated fictional entries. No physical device test.
