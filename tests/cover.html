@@ -4,10 +4,12 @@
 <link rel="icon" href="../docs/mark.svg">
 <output>Running…</output>
 <iframe src="../docs/" width="390" height="844" title="Calendar under test"></iframe>
+<script src="storage.js"></script>
 <script>
 window.onload=async()=>{
   const result=document.querySelector('output');
   const win=document.querySelector('iframe').contentWindow;
+  if(!freshDiary()) return;
   const find=selector=>win.document.querySelector(selector);
   const cover=find('#cover');
   let now=win.Date.now();
@@ -62,7 +64,7 @@ window.onload=async()=>{
   await enter(pressEnter);
   pressEnter(true);
   assert(find('#entry').open && find('[value=Morning]').checked && find('[value=Calm]').checked,'idle preserves draft and held Enter cannot save');
-  save.click();
+  await confirmWrite(save);
   find('#log').click();
   find('#delete').focus();
   win.dispatchEvent(new Event('pagehide'));
@@ -73,6 +75,19 @@ window.onload=async()=>{
   assert(find('#entry').open && find('#delete').textContent==='Delete','held Enter cannot confirm or delete');
   pressEnter();
   assert(find('#delete').textContent==='Confirm delete','fresh Enter works without keyup');
+  // A browser can deny a write or grant its lock after the cover has returned.
+  const before=localStorage.getItem('loom.check-ins');
+  const locks=win.navigator.locks;
+  locks.request=()=>{throw new DOMException('Blocked','SecurityError')};
+  find('#delete').click();
+  assert(find('#entry [data-warning]') && find('#entry').open,'denied write keeps the draft visible');
+  let grant;
+  locks.request=(key,options,callback)=>{grant=()=>callback({name:key})};
+  find('#delete').click();
+  win.dispatchEvent(new Event('pagehide'));
+  grant();
+  assert(cover.open && find('#entry').open && localStorage.getItem('loom.check-ins')===before,
+    'a delayed delete cannot run under the cover');
   result.textContent='PASS';
 };
 </script>

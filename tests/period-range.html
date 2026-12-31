@@ -5,10 +5,12 @@
 <!-- Serve the repository root locally and open /tests/period-range.html. -->
 <output>Running…</output>
 <iframe src="../docs/" width="390" height="844" title="Calendar under test"></iframe>
+<script src="storage.js"></script>
 <script>
 const result=document.querySelector('output');
 window.onload=async()=>{
   const doc=document.querySelector('iframe').contentDocument;
+  if(!freshDiary()) return;
   const find=selector=>doc.querySelector(selector);
   find("#reveal").click();
   if(find("#cover").open) await new Promise(resolve=>find("#cover").onclose=resolve);
@@ -40,7 +42,7 @@ window.onload=async()=>{
   find('#log').click();
   const details=['Evening','Calm','Happy','Moderate'];
   for(const value of details) find(`[value="${value}"]`).click();
-  find('[type=submit]').click();
+  await confirmWrite(find('[type=submit]'));
   const editTop=actionRow('#log');
   const hold=()=>new Promise(resolve=>setTimeout(resolve,310));
   const picks=()=>dates('.day[aria-pressed=true]');
@@ -72,7 +74,7 @@ window.onload=async()=>{
   assert(find('#mark').disabled,'empty selection');
   day(10).click();
   day(12).click();
-  find('#mark').click();
+  await confirmWrite(find('#mark'));
   assert(dates('.period')==='10,12','only confirmed days');
   find('#log').click();
   assert(!find('#choices input:checked'),'no invented details');
@@ -88,12 +90,12 @@ window.onload=async()=>{
   find('#log').click();
   const yearEnd=['Morning','Happy','Calm','None'];
   for(const value of yearEnd) find(`[value="${value}"]`).click();
-  find('[type=submit]').click();
+  await confirmWrite(find('[type=submit]'));
   pointer('pointerdown',31);
   await hold();
   pointer('pointerup',32);
   assert(picks()==='31,32' && dates('.period')==='10,12','new year preview only');
-  find('#mark').click();
+  await confirmWrite(find('#mark'));
   assert(dates('.period')==='10,12,31,32','confirmed across years');
   day(31).click();
   find('#log').click();

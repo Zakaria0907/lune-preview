@@ -17,7 +17,64 @@ const labels={
 };
 let today=localDay(), selected=today;
 let picked=null, cursor;
-const entries=checkIns(tabStore(),()=>today);
+const diary=localDiary(window,checkIns,()=>today);
+let entries=diary.entries;
+const footer=document.querySelector(".demo"), sample=$("logForm").querySelector(".sample");
+const trial=footer.textContent;
+const warnings={
+  unsupported:"Loom can’t read these saved entries.",
+  unavailable:"Browser storage is blocked.",
+  locks:"Saving unavailable in this browser.",
+  stale:"Not saved · Entries changed elsewhere.",
+  failed:"Not saved · Try again."
+};
+let locks;
+try{locks=navigator.locks}catch{locks=null}
+const blocked=diary.issue || (!locks?.request && "locks");
+let pending,problem=blocked;
+function notice(element,issue){
+  element.toggleAttribute("data-warning",!!issue);
+  element.textContent=warnings[issue] || trial;
+}
+notice(footer,blocked);
+
+// A lock callback runs later. Never apply a draft after an edit, dismissal or cover.
+function interrupt(){
+  if(pending) finish("failed");
+}
+function finish(result){
+  pending=null;
+  problem=result===true?null:result;
+  if(!problem) entries=diary.entries;
+  if($("entry").open){
+    if(problem) notice(sample,problem);
+    else {$("entry").close();drawCalendar()}
+  }else{
+    notice(footer,problem);
+    if(!problem){
+      selected=[...picked].at(-1);
+      endSelection();
+      focusDay(selected);
+    }
+  }
+}
+async function persist(change){
+  if(blocked || pending) return;
+  pending=change;
+  const editing=$("entry").open;
+  try{
+    await locks.request("loom.check-ins",{ifAvailable:true},lock=>{
+      if(pending!==change) return;
+      if(Date.now()>=deadline) conceal();
+      syncDate();
+      if(pending!==change) return;
+      if(cover.open || $("entry").open!==editing){pending=null;return}
+      finish((lock && diary.commit(change)) || "failed");
+    });
+  }catch{
+    if(pending===change) finish("failed");
+  }
+}
 const small = matchMedia("(max-width: 540px)");
 const mid = matchMedia("(max-width: 400px)");
 let formDay, confirmingDelete;
@@ -46,7 +103,8 @@ function dayButton(date){
 }
 function highlight(){
   const active=picked?cursor:selected;
-  const tab=active>=first && active<first+35?active:first+17;
+  let tab=active>=first && active<first+35?active:first+17;
+  if(picked && first<=today && tab>today) tab=today;
   for(const el of days.children){
     const date=dayOf(el);
     el.disabled=!!picked && date>today;
@@ -120,7 +178,7 @@ function updateDetails(){
   const label=format(selected,{month:small.matches?"short":"long",day:"numeric",year:showYear?"numeric":undefined});
   const name=current?"Today":format(selected,{weekday:small.matches?"short":"long"});
   $("dateTitle").textContent=name+", "+label;
-  $("dateInfo").textContent=future?"Upcoming day":!log?"No entry":log.period?"Period":labels[log.time]||"Check-in";
+  $("dateInfo").textContent=future?"Upcoming day":diary.issue?"Unavailable":!log?"No entry":log.period?"Period":labels[log.time]||"Check-in";
   const feelings=[...(log?.moods??[]),log?.pain].map(id=>labels[id]).filter(Boolean).join(" · ");
   if(feelings){
     const pill=document.createElement("span");
@@ -181,17 +239,21 @@ days.addEventListener("keydown",e=>{
   e.preventDefault();
 });
 function preview(){
+  if($("mark").hidden) problem=blocked;
+  interrupt();
   const count=picked.size;
   highlight();
   $("days").classList.add("selecting");
   $("summary").hidden=$("log").hidden=true;
   $("mark").hidden=false;
-  $("mark").disabled=!count || dragging;
+  $("mark").disabled=!!blocked || !count || dragging;
   $("selectDays").querySelector("span").textContent="Cancel";
   $("dateTitle").textContent=count+(count===1?" day selected":" days selected");
   $("dateInfo").textContent="Tap or hold & drag";
 }
 function endSelection(){
+  pending=null;
+  notice(footer,blocked);
   stopStroke();
   picked=null;
   $("days").classList.remove("selecting");
@@ -210,10 +272,7 @@ $("selectDays").onclick=()=>{
 };
 $("mark").onclick=()=>{
   if(!picked?.size || dragging) return;
-  if(!entries.markPeriod(picked)) return;
-  selected=[...picked].at(-1);
-  endSelection();
-  focusDay(selected);
+  persist(next=>next.markPeriod(picked));
 };
 document.addEventListener("keydown",e=>{
   if(cover.open || e.key!=="Escape" || $("about").open) return;
@@ -290,7 +349,7 @@ function release(point){
   if(!dragging){stopStroke();return}
   move(point);
   stopStroke();
-  $("mark").disabled=false;
+  $("mark").disabled=!!blocked;
   // Keep the last painted cell visible if it just entered at either edge.
   if(cursor>=first-7 && cursor<first) wheel.scrollTop-=row/2;
   if(cursor>=first+35 && cursor<first+42) wheel.scrollTop+=row/2;
@@ -334,6 +393,8 @@ function limitMoods(){
   for(const mood of $("logForm").elements.namedItem("mood")) mood.disabled=full&&!mood.checked;
 }
 function openEntry(){
+  pending=null;
+  problem=blocked;
   if(selected>today){choose(today);return}
   formDay=selected;
   const prev=entries.get(formDay);
@@ -367,12 +428,14 @@ function draft(){
 }
 function updateSave(){
   const future=formDay>today;
-  $("delete").disabled=future;
-  $("logForm").querySelector("[type=submit]").disabled=!entries.canSave(formDay,draft());
-  $("logForm").querySelector(".sample").textContent=future?"This date is now in the future. You can’t save it yet.":"Preview only. Changes reset on refresh.";
+  $("delete").disabled=!!blocked || future;
+  $("logForm").querySelector("[type=submit]").disabled=!!blocked || !entries.canSave(formDay,draft());
+  notice(sample,problem);
+  if(future) sample.textContent="This date is now in the future. You can’t save it yet.";
 }
 $("log").onclick=openEntry;
 $("logForm").onchange=e=>{
+  interrupt();
   confirmingDelete=false;
   $("delete").textContent="Delete";
   const input=e.target;
@@ -385,25 +448,26 @@ $("logForm").onchange=e=>{
 $("logForm").onsubmit=e=>{
   e.preventDefault();
   syncDate();
-  if(!entries.save(formDay,draft())) return;
-  $("entry").close();
-  drawCalendar();
+  const entry=draft();
+  if(entries.canSave(formDay,entry)) persist(next=>next.save(formDay,entry));
 };
 $("delete").onclick=()=>{
   if(!confirmingDelete){
+    interrupt();
     confirmingDelete=true;
     $("delete").textContent="Confirm delete";return;
   }
-  if(!entries.remove(formDay)) return;
-  $("entry").close();
-  drawCalendar();
+  persist(next=>next.remove(formDay));
 };
 function syncDate(){
   const day=localDay();
   if(day===today)return;
   cancelGesture();
-  if(picked) endSelection();
-  const follow=today===selected&&!$("entry").open;
+  if(picked){
+    interrupt(); // Keep an unsuccessful save available to retry across midnight.
+    if(!problem) endSelection();
+  }
+  const follow=!picked && today===selected && !$("entry").open;
   today=day;
   if($("entry").open) updateSave();
   if(follow){selected=today;showDay(today)}
@@ -431,6 +495,7 @@ function renewIdle(){
   idleTimer=setTimeout(conceal,idleMs);
 }
 function conceal(){
+  interrupt();
   clearTimeout(idleTimer);
   coverPress=false;
   coverEnter=true;
