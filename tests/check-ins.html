@@ -34,6 +34,11 @@ window.onload=async()=>{
   };
   click('#today');
   assert(find('#dateTitle').textContent==='Today, Mar 31','Toronto before midnight');
+  click('.day[aria-label*="March 30, 2026"]');
+  const boundary=find('.day[aria-current=date] .disc:has(small)');
+  const dot=win.getComputedStyle(boundary,'::after');
+  assert(dot.position==='static' && parseFloat(dot.height)>0,'today dot reserves space below the stacked date');
+  click('#today');
   now='2026-04-01T04:00:08Z';
   click('#today');
   click('#log');
@@ -72,11 +77,41 @@ window.onload=async()=>{
   click('#prev');click('#selectDays');click('#next');
   assert(find('.day[tabindex="0"]')?.matches(':enabled[aria-current=date]'),'Tab reaches today during selection');
   click('#selectDays');
+  // April 27 moves from April's last visible row to the first Monday of May's grid.
+  async function rollToMay(){
+    const wheel=find('#wheel');
+    const top=()=>find('.day[aria-label*="April 27, 2026"]').getBoundingClientRect().top-
+      wheel.getBoundingClientRect().top;
+    const start=top(), deadline=performance.now()+1500;
+    assert(start>0 && find('#month').textContent==='April 2026','starting in April');
+    click('#today');
+    if(win.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      assert(Math.abs(top())<=1,'Today aligns immediately with reduced motion');
+    }else{
+      let moved=false, aligned=0;
+      while(aligned<2 && performance.now()<deadline){
+        await new Promise(requestAnimationFrame);
+        const y=top();
+        if(y>1 && y<start-1) moved=true;
+        aligned=Math.abs(y)<=1?aligned+1:0;
+      }
+      assert(moved,'Today rolls through an intermediate position');
+      assert(aligned===2,'Today settles on the week of April 27');
+    }
+    assert(find('#month').textContent==='May 2026','Today shows May');
+  }
   now='2026-05-10T12:00:00Z';offset=2;
-  click('#today');
+  await rollToMay();
+  assert(find('.day[aria-label*="May 10, 2026"][aria-current=date][aria-pressed=true]'),'Today selects May 10');
   click('#selectDays');
   assert(find('.demo').getClientRects().length,'local trial notice during selection');
   click('.day[aria-label*="May 7, 2026"]');click('.day[aria-label*="May 9, 2026"]');
+  click('#prev');
+  await rollToMay();
+  assert(find('.day[aria-label*="May 7, 2026"][aria-pressed=true]') &&
+    find('.day[aria-label*="May 9, 2026"][aria-pressed=true]') &&
+    find('.day[aria-current=date][aria-pressed=false]'),'Today keeps both picks without adding today');
+  assert(find('.day[aria-label*="May 11, 2026"]:disabled'),'future days stay disabled');
   await confirmWrite(find('#mark'));
   assert(find('#dateInfo').textContent==='Period','no inferred cycle for logged day');
   click('#today');

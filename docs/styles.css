@@ -59,7 +59,10 @@ h1 span{color:#787a8d;font-weight:400;letter-spacing:-.046em;margin-left:.1em}
 .day.period .disc{background:var(--blush);border:calc(var(--size) * .064) solid var(--red)}
 .day.period[aria-pressed=true] .disc{color:var(--ink);font-weight:720;border-width:calc(var(--size) * .11)}
 .day:not(.period)[aria-pressed=true] .disc{background:var(--ink);color:#fff;box-shadow:inset 0 1px 4px #ffffff0a,0 4px 10px #30355224,0 0 0 3px #ffffff8f}
-.day[aria-current=date]:not([aria-pressed=true]) .disc:after{content:"";position:absolute;bottom:15%;background:currentColor;width:4px;height:4px;border-radius:100%}
+/* Give today's dot its own grid row, including inside a period ring. */
+.day[aria-current=date]:not([aria-pressed=true]) .disc{align-content:center;line-height:1}
+.day[aria-current=date]:not([aria-pressed=true]) .disc:has(small){min-width:36px;min-height:36px;font-size:min(.9em,max(12.6px,var(--size) * .35));outline-offset:1px}
+.day[aria-current=date]:not([aria-pressed=true]) .disc:after{content:"";margin-top:1px;background:var(--ink);width:4px;height:4px;border-radius:100%}
 .key{display:flex;gap:8px;align-items:center;color:#5e6277;font-size:.875rem;letter-spacing:-.012em}
 .actions{display:grid;grid-template-columns:repeat(2,minmax(0,10.5rem));justify-content:center;gap:14px;margin-top:var(--space)}
 .actions button{min-height:48px;padding:0;gap:8px;font-size:.965rem;letter-spacing:-.018em}
