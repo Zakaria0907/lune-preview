@@ -27,9 +27,7 @@ const warnings={
   stale:"Not saved · Entries changed elsewhere.",
   failed:"Not saved · Try again."
 };
-let locks;
-try{locks=navigator.locks}catch{locks=null}
-const blocked=diary.issue || (!locks?.request && "locks");
+const blocked=diary.blocked;
 let pending,problem=blocked;
 function notice(element,issue){
   element.toggleAttribute("data-warning",!!issue);
@@ -63,18 +61,14 @@ async function persist(change){
   if(blocked || pending) return;
   pending=change;
   const editing=$("entry").open;
-  try{
-    await locks.request("loom.check-ins",{ifAvailable:true},lock=>{
-      if(pending!==change) return;
-      if(Date.now()>=deadline) conceal();
-      syncDate();
-      if(pending!==change) return;
-      if(cover.open || $("entry").open!==editing){pending=null;return}
-      finish((lock && diary.commit(change)) || "failed");
-    });
-  }catch{
-    if(pending===change) finish("failed");
-  }
+  const result=await diary.commit(change,()=>{
+    if(pending!==change) return false;
+    if(Date.now()>=deadline) conceal();
+    syncDate();
+    if(cover.open || $("entry").open!==editing) pending=null;
+    return pending===change && (!editing || formDay<=today);
+  });
+  if(pending===change) finish(result || "failed");
 }
 const small = matchMedia("(max-width: 540px)");
 const mid = matchMedia("(max-width: 400px)");
@@ -305,7 +299,8 @@ $("selectDays").onclick=()=>{
 };
 $("mark").onclick=()=>{
   if(!picked?.size || dragging) return;
-  persist(next=>next.toggle(picked));
+  const dates=[...picked];
+  persist(next=>next.toggle(dates));
 };
 document.addEventListener("keydown",e=>{
   if(cover.open || e.key!=="Escape" || $("about").open) return;
@@ -445,8 +440,9 @@ function openEntry(){
   $("clearOption").hidden=!prev?.potential;
   $("clearPotential").checked=false;
   function options(key,values,saved){
-    const checked=value=>Array.isArray(saved)?saved.includes(value):saved===value;
-    return values.map(value=>`<label><input type="checkbox" name="${key}" value="${value}" ${checked(value)?"checked":""}><span>${labels[value]}</span></label>`).join("");
+    // Keep historical answers in FormData even if they stop being offered on new days.
+    const answers=Array.isArray(saved)?saved:saved?[saved]:[];
+    return [...new Set([...values,...answers])].map(value=>`<label><input type="checkbox" name="${key}" value="${value}" ${answers.includes(value)?"checked":""}><span>${labels[value]}</span></label>`).join("");
   }
   $("choices").innerHTML=`
     <fieldset id="when"><legend>Time of day<small>Optional</small></legend>

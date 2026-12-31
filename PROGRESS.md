@@ -154,3 +154,9 @@
 
 - Replaced the old crossing ellipses with a transparent 64 × 64 PNG cropped from the header’s `ribbon.png`, using the same 1.4 saturation. A new filename avoids reusing the cached SVG. Updated the three browser fixture icon links and checksums. No app, storage or Home Screen changes.
 - The first cutout left a pale block below the ribbon because the artwork touches both sides. Removed the lower background separately and checked the full loop at 16 and 32 px on light and dark backgrounds. Next: independent review, CI and live favicon verification.
+
+## Historical answers and guarded saves
+
+- Reproduced both risks with fictional entries: a one-mood input policy hid the whole v1 diary, and a removal on the read handle slipped into the next unrelated save. Keep the v1/v2 dictionaries and two-mood bound independent of future input rules. A time-only edit previously reordered stored moods to checkbox order; preserve unchanged answers in their original order. No change to current choices, layout, key or wire format.
+- The read view no longer exposes save, toggle or removal. Require the Web Lock inside commit. Check the action and source bytes before staging and again before persistence. Decode the proposed snapshot before writing, then publish that detached view only after success. A retained writer can no longer change live entries. Keep the existing cover, date and stale-tab protections.
+- Before the guard, two new tests failed (direct removal succeeded; a missing lock permitted a write). `./check` now passes 15 tests and 10 assets. Added a browser fixture for the time-only edit and updated delayed-lock tests for asynchronous commits. Next: independent review, CI and verification on the published site with fictional entries. Shared-origin limitations still apply; no physical device test.
