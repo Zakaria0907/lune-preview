@@ -7,19 +7,21 @@ const tabStore=(rows=new Map())=>{
     if(row && typeof row==="object" && !Array.isArray(row)){
       const count=Object.keys(row).length;
       if(count===1 && Object.hasOwn(row,"period") && row.period===true)
-        return {period:true,time:null,moods:[],pain:null};
+        return {period:true,time:null,moods:[],pain:null,symptoms:[]};
       const dotted=Object.hasOwn(row,"potential") && row.potential===true;
-      if(count===1 && dotted) return {period:false,potential:true,time:null,moods:[],pain:null};
-      if(count===(dotted?5:4) && ["period","when","mood","pain"].every(key=>Object.hasOwn(row,key)))
-        return {period:row.period,time:row.when,moods:row.mood,pain:row.pain,...(dotted && {potential:true})};
+      if(count===1 && dotted) return {period:false,potential:true,time:null,moods:[],pain:null,symptoms:[]};
+      const hasSymptoms=Object.hasOwn(row,"symptoms");
+      if(count===(dotted?5:4)+(hasSymptoms?1:0) && ["period","when","mood","pain"].every(key=>Object.hasOwn(row,key)))
+        return {period:row.period,time:row.when,moods:row.mood,pain:row.pain,
+          symptoms:hasSymptoms?row.symptoms:[],...(dotted && {potential:true})};
     }
     throw new Error("Unsupported tab record");
   }
-  function write(day,{period,time,moods,pain,potential}){
+  function write(day,{period,time,moods,pain,symptoms,potential}){
     const previous=rows.get(day);
-    const bare=(period || potential) && time===null && !moods.length && pain===null;
+    const bare=(period || potential) && time===null && !moods.length && !symptoms.length && pain===null;
     if(bare && (!previous || !Object.hasOwn(previous,"when"))) rows.set(day,potential?{potential}:{period});
-    else rows.set(day,{when:time,period,mood:moods,pain,...(potential && {potential})});
+    else rows.set(day,{when:time,period,mood:moods,pain,...(symptoms.length && {symptoms}),...(potential && {potential})});
   }
   return {read,write,remove:day=>rows.delete(day)};
 };
@@ -30,10 +32,10 @@ const localDiary=(host,checkIns,today)=>{
   // the staging Map: a change callback can keep its writer after returning.
   function decode(raw){
     const rows=new Map();
-    const {get,canSave,plan,times,moods,pains,maxMoods}=checkIns(tabStore(rows),today);
+    const {get,canSave,plan,times,moods,pains,symptoms,maxMoods}=checkIns(tabStore(rows),today);
     if(raw!==null){
       const data=JSON.parse(raw);
-      if(![1,2].includes(data.version) || !Array.isArray(data.rows) || Object.keys(data).length!==2)
+      if(![1,2,3].includes(data.version) || !Array.isArray(data.rows) || Object.keys(data).length!==2)
         throw new Error("Unsupported snapshot");
       for(const pair of data.rows){
         if(!Array.isArray(pair) || pair.length!==2 || rows.has(pair[0]))
@@ -42,9 +44,12 @@ const localDiary=(host,checkIns,today)=>{
         rows.set(day,row);
         const entry=get(day); // Validate even if today moved back.
         if(data.version===1 && entry.potential) throw new Error("Unsupported v1 record");
+        if(data.version<3 && (Object.hasOwn(row,"symptoms") ||
+          entry.moods.some(id=>!["Calm","Happy","Low","Tense"].includes(id))))
+          throw new Error("Unsupported v1/v2 record");
       }
     }
-    return {rows,entries:Object.freeze({get,canSave,plan,times,moods,pains,maxMoods})};
+    return {rows,entries:Object.freeze({get,canSave,plan,times,moods,pains,symptoms,maxMoods})};
   }
   let snapshot,current,locks,issue=null;
   try{
@@ -69,7 +74,7 @@ const localDiary=(host,checkIns,today)=>{
         if(storage.getItem(key)!==snapshot) return "stale";
         const staged=new Map(current.rows); // tabStore replaces rows, never mutates them.
         if(change(checkIns(tabStore(staged),today))!==true) return false;
-        const value=JSON.stringify({version:2,rows:[...staged]});
+        const value=JSON.stringify({version:3,rows:[...staged]});
         const next=decode(value);
         if(active()!==true) return "failed";
         if(storage.getItem(key)!==snapshot) return "stale";

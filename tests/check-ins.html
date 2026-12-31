@@ -4,7 +4,7 @@
 <link rel="icon" href="../docs/loom-ribbon.png">
 <!-- Serve the repository root locally and open /tests/check-ins.html. -->
 <output>Running…</output>
-<iframe src="../docs/" width="390" height="844" title="Calendar under test"></iframe>
+<iframe src="../docs/" width="320" height="568" title="Calendar under test"></iframe>
 <script src="storage.js"></script>
 <script>
 const result=document.querySelector('output');
@@ -90,6 +90,33 @@ window.onload=async()=>{
   assert(find('#entry').open,'delete requires confirmation');
   await confirmWrite(find('#delete'));
   assert(find('#dateInfo').textContent==='No entry','confirmed deletion');
+  click('#log');
+  const options=name=>Array.from(win.document.querySelectorAll(`[name=${name}]`),input=>input.value).join();
+  assert(options('mood')==='Irritable,Anxious,Low' && options('symptom')==='Nausea,Bloating,Fatigue',
+    'only current choices offered for new entries');
+  click('[value=Nausea]');
+  assert(!find(save).disabled,'symptom alone is enough');
+  click('[value=Nausea]');
+  assert(find(save).disabled,'tap again clears the last symptom');
+  click('[value=Nausea]');
+  await confirmWrite(find(save));
+  assert(find('#summary').textContent==='Nausea','no inferred mood or pain');
+  click('#log');
+  assert(find('[value=Nausea]').checked && !find('[name=pain]:checked') && !find('#period').checked,'symptom-only edit');
+  click('[value=Low]');click('[value=Anxious]');
+  assert(find('[value=Irritable]').disabled,'two moods at most');
+  click('[value=Low]');click('[value=Irritable]');
+  click('[value=None]');click('[value=Severe]');
+  assert(!find('[value=None]').checked,'severity replaces No pain');
+  click('[value=Severe]');
+  assert(!find('[name=pain]:checked'),'tap again leaves pain unanswered');
+  click('[value=Moderate]');click('[value=Bloating]');click('[value=Fatigue]');
+  await confirmWrite(find(save));
+  const maximum=['Irritable','Anxious','Moderate pain','Nausea','Bloating','Fatigue'];
+  assert(maximum.every(label=>find('#summary').textContent.includes(label)),'summary includes every saved answer');
+  const viewBottom=find('.calendar-view').getBoundingClientRect().bottom;
+  assert(find('#log').getBoundingClientRect().bottom+6<=viewBottom && find('#summary').getBoundingClientRect().top>=viewBottom,
+    'compact view leaves room for the 3px keyboard outline and its 3px offset above the summary');
   // On April 2 the center of the calendar is still in the future.
   click('#prev');click('#selectDays');click('#next');
   assert(find('.day[tabindex="0"]')?.matches(':enabled[aria-current=date]'),'Tab reaches today during selection');
@@ -197,7 +224,7 @@ window.onload=async()=>{
   space(true);space(true);click('#mark');
   assert(!grant && find('#mark').textContent==='Mark period','held Space cannot approve a different action after midnight');
   // A v1 record can predate today's checkbox order. Changing time alone must not rewrite answers.
-  const v1='{"version":1,"rows":[[20453,{"period":true}],[20454,{"when":"Evening","period":false,"mood":["Low","Calm"],"pain":"None"}]]}';
+  const v1='{"version":1,"rows":[[20453,{"period":true}],[20454,{"when":"Evening","period":false,"mood":["Calm","Low"],"pain":"None"}]]}';
   localStorage.setItem('loom.check-ins',v1);
   await new Promise(resolve=>{
     frame.onload=()=>requestAnimationFrame(resolve);
@@ -205,12 +232,20 @@ window.onload=async()=>{
   });
   now='2026-01-01T12:00:00Z';win.Date=clock;
   await enter();click('#today');click('#log');click('[value=Morning]');
-  assert(new win.FormData(find('#logForm')).getAll('mood').join()==='Calm,Low','form order differs');
+  assert(localStorage.getItem('loom.check-ins')===v1,'no writes on open or draft');
+  assert(new win.FormData(find('#logForm')).getAll('mood').join()==='Low,Calm','form order differs');
   await confirmWrite(find(save));
   const edited=JSON.parse(localStorage.getItem('loom.check-ins')).rows[1][1];
-  assert(edited.when==='Morning' && edited.mood.join()==='Low,Calm' && edited.pain==='None','time edit preserves prior answers');
-  click('[data-day="20452"]');click('#log');
-  for(const name of ['mood','when','pain']){
+  assert(edited.when==='Morning' && edited.mood.join()==='Calm,Low' && edited.pain==='None','time edit preserves prior answers');
+  click('#log');
+  assert(find('[value=Calm]').checked && !find('[value=Happy]') && find('[value=Irritable]').disabled,
+    'only saved legacy moods appear, and count toward the limit');
+  click('[value=Calm]');click('[value=Irritable]');
+  await confirmWrite(find(save));
+  click('#log');
+  assert(!find('[value=Calm]') && find('[value=Irritable]').checked && find('[value=Low]').checked,'intentional replacement only');
+  click('#entry .close');click('[data-day="20452"]');click('#log');
+  for(const name of ['mood','when','pain','symptom']){
     const [only,...others]=win.document.querySelectorAll(`#choices [name=${name}]`);
     for(const input of others) input.remove();
     only.click();

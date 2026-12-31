@@ -4,8 +4,10 @@ const checkIns=require("../docs/check-ins.js");
 const tabStore=require("../docs/tab-store.js");
 
 const jan1=Date.UTC(2026,0,1)/86400000;
-const empty={period:false,time:null,moods:[],pain:null};
-const full={period:false,time:"Evening",moods:["Low","Calm"],pain:"None"};
+const empty={period:false,time:null,moods:[],pain:null,symptoms:[]};
+const full={...empty,time:"Evening",moods:["Low","Calm"],pain:"None"};
+const current={...full,moods:["Anxious","Irritable"],symptoms:["Fatigue","Nausea","Bloating"]};
+const symptomOnly={...empty,symptoms:["Fatigue"]};
 
 test("one summary per civil day, independent of labels, DOM and Map",()=>{
   const rows={};
@@ -15,38 +17,53 @@ test("one summary per civil day, independent of labels, DOM and Map",()=>{
     write:(day,entry)=>rows[day]=entry,
     remove:day=>delete rows[day]
   },()=>today);
-  const draft=structuredClone(full);
+  const draft=structuredClone(current);
   assert.ok(diary.save(jan1,draft));
   draft.moods.pop();
+  draft.symptoms.pop();
   diary.get(jan1).moods.reverse();
-  assert.deepEqual(rows[jan1],full);
+  diary.get(jan1).symptoms.reverse();
+  assert.deepEqual(rows[jan1],current);
   assert.equal(diary.save(jan1,{...empty,pain:"No pain"}),false);
   assert.ok(diary.save(jan1,{...empty,pain:"None"}));
   assert.deepEqual(rows[jan1],{...empty,pain:"None"});
   today--;
   assert.equal(diary.remove(jan1),false);
-  assert.equal(diary.save(jan1,full),false);
+  assert.equal(diary.save(jan1,current),false);
   assert.equal(diary.get(jan1).pain,"None");
   today++;
   assert.ok(diary.remove(jan1));
   assert.equal(diary.get(jan1),undefined);
 });
 
+test("each nonempty combination of moods, symptoms and pain can stand alone",()=>{
+  for(const moods of [[],current.moods]) for(const symptoms of [[],current.symptoms]) for(const pain of [null,"None"]){
+    const diary=checkIns(tabStore(),()=>jan1);
+    const draft={...empty,moods,symptoms,pain};
+    const answered=!!(moods.length || symptoms.length || pain);
+    assert.equal(diary.save(jan1,draft),answered);
+    assert.deepEqual(diary.get(jan1),answered?draft:undefined);
+  }
+});
+
 test("invalid edits and invalid selections cannot erase or partially write",()=>{
   const diary=checkIns(tabStore(),()=>jan1);
-  diary.save(jan1,full);
+  assert.ok(diary.save(jan1,current));
+  assert.equal(diary.save(jan1,{period:true,time:null,moods:[],pain:null}),false);
   for(const patch of [null,empty,{period:1},{time:"Night"},{pain:["None"]},{pain:"High"},
-    {moods:"Low"},{moods:["Low","Low"]},{moods:["Low","Happy","Tense"]},
+    {moods:"Low"},{moods:["Low","Low"]},{moods:["Low","Irritable","Anxious"]},
+    {symptoms:"Fatigue"},{symptoms:null},{symptoms:["Low"]},{symptoms:["Nausea","Nausea"]},
+    {symptoms:Array(1)},{symptoms:[...current.symptoms,"Fatigue"]},
     {moods:["Mild"]},{moods:Array(1)},{extra:true},{potential:true}]){
-    assert.equal(diary.save(jan1,patch && {...full,...patch}),false);
+    assert.equal(diary.save(jan1,patch && {...current,...patch}),false);
   }
   for(const day of [jan1+1,"1",null,NaN,0.5,-100000001]){
-    assert.equal(diary.save(day,full),false);
+    assert.equal(diary.save(day,current),false);
     if(day!==jan1+1) assert.equal(diary.toggle([jan1-1,day]),false);
     assert.equal(diary.remove(day),false);
   }
   assert.equal(diary.get(jan1-1),undefined);
-  assert.deepEqual(diary.get(jan1),full);
+  assert.deepEqual(diary.get(jan1),current);
 });
 
 test("published Map shapes round-trip; exact period dates can cross years",()=>{
@@ -100,6 +117,46 @@ function fakeHost(value=null){
 }
 
 const v2='{"version":2,"rows":[[20453,{"period":true}],[20454,{"when":"Evening","period":false,"mood":["Low","Calm"],"pain":"None"}],[20455,{"potential":true}],[20456,{"when":"Afternoon","period":false,"mood":["Happy","Tense"],"pain":null,"potential":true}]]}';
+const v3='{"version":3,"rows":[[20454,{"when":"Evening","period":false,"mood":["Anxious","Irritable"],"pain":"None","symptoms":["Fatigue","Nausea","Bloating"]}],[20455,{"when":null,"period":false,"mood":[],"pain":null,"symptoms":["Fatigue"]}]]}';
+test("v3 choices are independent; tighter inputs preserve saved order in both groups",async()=>{
+  const host=fakeHost(v3);
+  const open=()=>localDiary(host,checkIns,()=>jan1+1);
+  const {entries}=open();
+  assert.deepEqual(entries.moods,["Irritable","Anxious","Low"]);
+  assert.deepEqual(entries.symptoms,["Nausea","Bloating","Fatigue"]);
+  assert.equal(entries.maxMoods,2);
+  assert.ok(Object.isFrozen(entries.moods) && Object.isFrozen(entries.symptoms));
+  assert.deepEqual(entries.get(jan1),current);
+  assert.deepEqual(entries.get(jan1+1),symptomOnly);
+  const edit=entries.get(jan1);
+  edit.time="Morning";
+  edit.moods.reverse();
+  edit.symptoms.reverse();
+  assert.deepEqual(entries.get(jan1),current);
+  const tighter=(store,today)=>checkIns(store,today,{maxMoods:1,moods:["Low"],symptoms:["Nausea"]});
+  const diary=localDiary(host,tighter,()=>jan1+1);
+  assert.equal(diary.entries.canSave(jan1-1,symptomOnly),false);
+  assert.equal(host.localStorage.writes,0);
+  assert.equal(await diary.commit(d=>d.save(jan1,edit)),true);
+  assert.deepEqual(open().entries.get(jan1),{...current,time:"Morning"});
+  assert.deepEqual(open().entries.get(jan1+1),symptomOnly);
+});
+
+test("retired moods can only be kept on their original day, never added back",async()=>{
+  const host=fakeHost(v2);
+  const open=()=>localDiary(host,checkIns,()=>jan1+2);
+  const diary=open();
+  for(const id of ["Calm","Happy","Tense"]){
+    assert.equal(diary.entries.canSave(jan1-2,{...empty,moods:[id]}),false);
+  }
+  assert.equal(diary.entries.canSave(jan1,{...empty,moods:["Tense"]}),false);
+  const edit={...symptomOnly,moods:["Tense","Happy"],pain:"None"};
+  assert.equal(await diary.commit(d=>d.save(jan1+2,edit)),true);
+  assert.deepEqual(open().entries.get(jan1+2),{...edit,moods:["Happy","Tense"],potential:true});
+  assert.equal(await diary.commit(d=>d.save(jan1+2,{...edit,moods:["Happy","Low"]})),true);
+  assert.equal(open().entries.canSave(jan1+2,edit),false);
+});
+
 test("stricter new answers never reinterpret v1/v2 history",async()=>{
   const stricter=(store,today)=>checkIns(store,today,{maxMoods:1,times:["Morning"],moods:["Happy","Calm"],pains:["Mild"]});
   for(const raw of [v1,v2]){
@@ -116,6 +173,7 @@ test("stricter new answers never reinterpret v1/v2 history",async()=>{
     }
     assert.equal(host.localStorage.writes,0);
     assert.equal(await diary.commit(d=>d.toggle([jan1-2])),true);
+    assert.equal(JSON.parse(host.localStorage.value).version,3);
     assert.deepEqual(JSON.parse(host.localStorage.value).rows.slice(0,-1),JSON.parse(raw).rows);
     assert.equal(await diary.commit(d=>d.save(jan1,{...full,moods:["Calm","Low"],time:"Morning"})),true);
     assert.deepEqual(open().entries.get(jan1),{...full,time:"Morning"});
@@ -136,7 +194,7 @@ test("only a successful commit publishes changes, even if the staged writer esca
   let retained;
   assert.equal(await diary.commit(d=>{retained=d;return d.save(jan1,{...full,time:"Morning"})}),true);
   retained.remove(jan1-1);
-  retained.save(jan1-2,full);
+  assert.ok(retained.save(jan1-2,current));
   assert.deepEqual(diary.entries.get(jan1-1),{...empty,period:true});
   assert.equal(diary.entries.get(jan1-2),undefined);
   assert.equal(await diary.commit(d=>d.toggle([jan1+1])),true);
@@ -230,19 +288,25 @@ test("frozen v1 snapshot survives clock rollback, edits, reopen and deletion",as
   const open=()=>localDiary(host,checkIns,()=>jan1);
   const diary=open();
   assert.equal(await diary.commit(d=>d.toggle([jan1,jan1-2,jan1+1])),true);
-  assert.equal(JSON.parse(host.localStorage.value).version,2);
+  assert.equal(JSON.parse(host.localStorage.value).version,3);
   assert.deepEqual(open().entries.get(jan1-1),{...empty,period:true});
   assert.deepEqual(open().entries.get(jan1+1),{...empty,potential:true});
   assert.deepEqual(open().entries.get(jan1),{...full,period:true});
-  assert.equal(await diary.commit(d=>d.save(jan1-2,full)),true);
-  assert.deepEqual(open().entries.get(jan1-2),full);
+  assert.equal(await diary.commit(d=>d.save(jan1-2,current)),true);
+  assert.deepEqual(open().entries.get(jan1-2),current);
   assert.equal(await diary.commit(d=>d.remove(jan1-2)),true);
   assert.equal(open().entries.get(jan1-2),undefined);
   assert.equal(host.localStorage.writes,3);
 });
 
 test("unsupported snapshots block the entire diary; other tabs cannot be overwritten",async()=>{
-  for(const value of ["{",v1.replace('":1,','":3,'),v1.replace('"period":true','"potential":true'),
+  for(const value of ["{",v1.replace('":1,','":4,'),v1.replace('"period":true','"potential":true'),
+    ...[v1,v2].flatMap(raw=>[raw.replace('"Calm"','"Anxious"'),raw.replace('"Calm"','"Irritable"'),
+      raw.replace('"pain"','"symptoms":[],"pain"'),raw.replace('"pain"','"symptoms":["Fatigue"],"pain"')]),
+    v3.replace('"Anxious"','"Nausea"'),v3.replace('"Nausea"','"Fatigue"'),v3.replace('"Nausea"','"Low"'),
+    v3.replace('["Fatigue"]','null'),v3.replace('["Fatigue"]','"Fatigue"'),
+    ...[{period:true,symptoms:["Nausea"]},{potential:true,symptoms:[]}]
+      .map(row=>JSON.stringify({version:3,rows:[[jan1,row]]})),
     ...[{potential:false},{potential:true,period:true},{potential:true,extra:1},
       {period:true,potential:true,when:null,mood:[],pain:null},
       {period:false,potential:false,when:null,mood:[],pain:"None"}]
@@ -256,6 +320,7 @@ test("unsupported snapshots block the entire diary; other tabs cannot be overwri
     const blocked=localDiary(host,checkIns,()=>jan1);
     assert.equal(blocked.issue,"unsupported");
     assert.equal(blocked.entries.get(jan1-1),undefined);
+    assert.equal(blocked.entries.get(jan1),undefined);
     assert.equal(await blocked.commit(d=>d.save(jan1,full)),"unsupported");
     assert.equal(await old.commit(d=>d.remove(jan1)),"stale");
     host.localStorage.value=null;
@@ -299,20 +364,22 @@ test("mixed toggles clear only selected marks, preserving details and explicit N
   const diary=checkIns(tabStore(),()=>jan1);
   const none={...empty,pain:"None"};
   diary.save(jan1,none);
-  diary.save(jan1-1,full);
-  diary.save(jan1-2,full);
+  diary.save(jan1-1,symptomOnly);
+  diary.save(jan1-2,current);
   const days=[jan1-1,jan1,jan1,jan1+1,jan1+3];
   assert.equal(diary.plan([]),null);
   assert.equal(diary.plan([jan1,NaN]),null);
   assert.deepEqual(diary.plan(days),{unmark:false,period:2,potential:2});
   assert.ok(diary.toggle(days));
   assert.deepEqual(diary.get(jan1),{...none,period:true});
+  assert.deepEqual(diary.get(jan1-1),{...symptomOnly,period:true});
   const selected=[jan1-2,jan1-1,jan1,jan1+1,jan1+2];
   assert.deepEqual(diary.plan(selected),{unmark:true,period:2,potential:1});
   assert.ok(diary.toggle(selected));
-  assert.deepEqual(diary.get(jan1-2),full);
-  assert.deepEqual(diary.get(jan1-1),full);
+  assert.deepEqual(diary.get(jan1-2),current);
+  assert.deepEqual(diary.get(jan1-1),symptomOnly);
   assert.deepEqual(diary.get(jan1),none);
+  assert.equal(diary.save(jan1-1,empty),false);
   assert.equal(diary.get(jan1+1),undefined);
   assert.equal(diary.get(jan1+2),undefined);
   assert.deepEqual(diary.get(jan1+3),{...empty,potential:true});
@@ -340,14 +407,14 @@ test("potential survives time and unrelated edits until explicitly confirmed or 
   assert.equal(open().entries.get(jan1),undefined);
   assert.equal(diary.entries.canSave(jan1,empty,true),false);
   for(const day of [jan1+1,jan1+2]){
-    assert.ok(await diary.commit(d=>d.save(day,full)));
-    assert.deepEqual(open().entries.get(day),{...full,potential:true});
+    assert.ok(await diary.commit(d=>d.save(day,symptomOnly)));
+    assert.deepEqual(open().entries.get(day),{...symptomOnly,potential:true});
     assert.equal(diary.entries.canSave(day,empty,true),false);
   }
-  assert.ok(await diary.commit(d=>d.save(jan1+1,full,true)));
-  assert.deepEqual(open().entries.get(jan1+1),full);
-  assert.ok(await diary.commit(d=>d.save(jan1+2,{...full,period:true})));
-  assert.deepEqual(open().entries.get(jan1+2),{...full,period:true});
+  assert.ok(await diary.commit(d=>d.save(jan1+1,symptomOnly,true)));
+  assert.deepEqual(open().entries.get(jan1+1),symptomOnly);
+  assert.ok(await diary.commit(d=>d.save(jan1+2,{...symptomOnly,period:true})));
+  assert.deepEqual(open().entries.get(jan1+2),{...symptomOnly,period:true});
 });
 
 test("rollback protects logged future data, even alongside a potential",()=>{
@@ -355,7 +422,7 @@ test("rollback protects logged future data, even alongside a potential",()=>{
   const diary=checkIns(tabStore(),()=>today);
   diary.toggle([jan1,jan1+1]);
   today=jan1+2;
-  diary.save(jan1,full);
+  diary.save(jan1,symptomOnly);
   diary.save(jan1+2,{...empty,period:true});
   today=jan1-1;
   for(const day of [jan1,jan1+2]){
@@ -364,6 +431,6 @@ test("rollback protects logged future data, even alongside a potential",()=>{
     assert.equal(diary.toggle(days),false);
     assert.deepEqual(diary.get(jan1+1),{...empty,potential:true});
   }
-  assert.deepEqual(diary.get(jan1),{...full,potential:true});
+  assert.deepEqual(diary.get(jan1),{...symptomOnly,potential:true});
   assert.deepEqual(diary.get(jan1+2),{...empty,period:true});
 });

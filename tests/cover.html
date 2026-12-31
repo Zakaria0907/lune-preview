@@ -58,13 +58,14 @@ window.onload=async()=>{
   assert(win.getComputedStyle(find('#calendar')).transform==='none','wheel has no lingering transform');
   find('#log').click();
   find('[value=Morning]').click();
+  find('[value=Nausea]').click();
   win.dispatchEvent(new Event('pagehide'));
   assert(cover.matches(':modal') && find('#entry').open,'cover over draft');
   find('#reveal').click();
   win.dispatchEvent(new Event('pagehide'));
   assert(cover.open && !cover.classList.contains('opening') && !cover.getAnimations().length,'hide interrupts reveal');
   await enter();
-  assert(find('#entry').open && find('[value=Morning]').checked,'draft preserved');
+  assert(find('#entry').open && find('[value=Morning]').checked && find('[value=Nausea]').checked,'draft preserved');
   const save=find('[type=submit]');
   find('#period').focus();
   save.focus();
@@ -77,16 +78,17 @@ window.onload=async()=>{
   }
   // Advance wall time without running timers, as if the page were suspended.
   now+=299000;
-  find('[value=Calm]').click();
+  find('[value=Irritable]').click();
   now+=299000;
-  find('[value=Happy]').click();
-  assert(!cover.open && find('[value=Happy]').checked,'interaction renews five minutes');
+  find('[value=Anxious]').click();
+  assert(!cover.open && find('[value=Anxious]').checked,'interaction renews five minutes');
   now+=300000;
   save.click();
   assert(cover.matches(':modal') && find('#entry').open,'expired click cannot save');
   await enter(pressEnter);
   pressEnter(true);
-  assert(find('#entry').open && find('[value=Morning]').checked && find('[value=Calm]').checked,'idle preserves draft and held Enter cannot save');
+  assert(find('#entry').open && ['Morning','Irritable','Anxious','Nausea'].every(v=>find(`[value=${v}]`).checked),
+    'idle preserves draft and held Enter cannot save');
   await confirmWrite(save);
   find('#log').click();
   find('#delete').focus();
