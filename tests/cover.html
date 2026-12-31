@@ -98,9 +98,10 @@ window.onload=async()=>{
   const locks=win.navigator.locks;
   locks.request=()=>{throw new DOMException('Blocked','SecurityError')};
   find('#delete').click();
+  await new Promise(requestAnimationFrame);
   assert(find('#entry [data-warning]') && find('#entry').open,'denied write keeps the draft visible');
   let grant;
-  locks.request=(key,options,callback)=>{grant=()=>callback({name:key})};
+  locks.request=(key,options,callback)=>new Promise(resolve=>{grant=()=>resolve(callback({name:key}))});
   find('#delete').click();
   win.dispatchEvent(new Event('pagehide'));
   grant();

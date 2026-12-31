@@ -153,7 +153,7 @@ window.onload=async()=>{
   const before=localStorage.getItem('loom.check-ins');
   click('#selectDays');click(may(8));click(may(11));
   let grant;
-  win.navigator.locks.request=(name,options,callback)=>{grant=()=>callback({name})};
+  win.navigator.locks.request=(name,options,callback)=>new Promise(resolve=>{grant=()=>resolve(callback({name}))});
   click('#mark');
   now='2026-05-11T00:01:00Z';
   grant();
@@ -164,6 +164,9 @@ window.onload=async()=>{
   click('#selectDays');click(may(10));click('#log');
   assert(!find('#clearOption').hidden && !find('#period').checked,'manual decision after the day passes');
   click('[value=None]');click(save);grant();
+  win.dispatchEvent(new Event('pagehide'));
+  assert(!find('#entry').open && !find('.demo[data-warning]'),'switch immediately after write cannot undo success');
+  await enter();
   assert(find(may(10)+'.potential') && find('#summary').textContent==='No pain','unrelated check-in keeps pink');
   click('#log');click('#clearPotential');click('#period');
   assert(!find('#clearPotential').checked,'confirm and clear are exclusive');
@@ -176,6 +179,28 @@ window.onload=async()=>{
   now='2026-05-12T00:01:00Z';
   space(true);space(true);click('#mark');
   assert(!grant && find('#mark').textContent==='Mark period','held Space cannot approve a different action after midnight');
+  // A v1 record can predate today's checkbox order. Changing time alone must not rewrite answers.
+  const v1='{"version":1,"rows":[[20453,{"period":true}],[20454,{"when":"Evening","period":false,"mood":["Low","Calm"],"pain":"None"}]]}';
+  localStorage.setItem('loom.check-ins',v1);
+  await new Promise(resolve=>{
+    frame.onload=()=>requestAnimationFrame(resolve);
+    frame.src='../docs/?v=historical';
+  });
+  now='2026-01-01T12:00:00Z';win.Date=clock;
+  await enter();click('#today');click('#log');click('[value=Morning]');
+  assert(new win.FormData(find('#logForm')).getAll('mood').join()==='Calm,Low','form order differs');
+  await confirmWrite(find(save));
+  const edited=JSON.parse(localStorage.getItem('loom.check-ins')).rows[1][1];
+  assert(edited.when==='Morning' && edited.mood.join()==='Low,Calm' && edited.pain==='None','time edit preserves prior answers');
+  click('[data-day="20452"]');click('#log');
+  for(const name of ['mood','when','pain']){
+    const [only,...others]=win.document.querySelectorAll(`#choices [name=${name}]`);
+    for(const input of others) input.remove();
+    only.click();
+    assert(!find(save).disabled,`single ${name} option can be selected`);
+    only.click();
+    assert(find(save).disabled,`single ${name} option can be cleared`);
+  }
   result.textContent='PASS';
 };
 </script>

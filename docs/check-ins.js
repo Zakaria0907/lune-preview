@@ -1,11 +1,15 @@
 "use strict";
+// Fixed v1/v2 IDs, not display text. None is an explicit answer; null isn't.
+const storedTimes=Object.freeze(["Morning","Afternoon","Evening"]);
+const storedMoods=Object.freeze(["Calm","Happy","Low","Tense"]);
+const storedPains=Object.freeze(["None","Mild","Moderate","Severe"]);
+
 // Potential marks are explicit, not predictions. A missing day reads as undefined.
-const checkIns=(store,today)=>{
-  // Stable option IDs, not display text. None is an explicit answer; null isn't.
-  const times=Object.freeze(["Morning","Afternoon","Evening"]);
-  const moods=Object.freeze(["Calm","Happy","Low","Tense"]);
-  const pains=Object.freeze(["None","Mild","Moderate","Severe"]);
-  const maxMoods=2;
+const checkIns=(store,today,policy={})=>{
+  const maxMoods=policy.maxMoods ?? 2;
+  const times=policy.times ? Object.freeze([...policy.times]) : storedTimes;
+  const moods=policy.moods ? Object.freeze([...policy.moods]) : storedMoods;
+  const pains=policy.pains ? Object.freeze([...policy.pains]) : storedPains;
   const civilDay=day=>Number.isInteger(day) && Math.abs(day)<=100000000;
   function writable(day){
     const now=today();
@@ -17,10 +21,10 @@ const checkIns=(store,today)=>{
     if(!entry || Object.keys(entry).length!==(dotted?5:4) ||
       !["period","time","moods","pain"].every(key=>Object.hasOwn(entry,key))) return false;
     const {period,time,moods:chosen,pain}=entry;
-    return typeof period==="boolean" && (time===null || times.includes(time)) &&
-      (pain===null || pains.includes(pain)) && Array.isArray(chosen) &&
-      chosen.length<=maxMoods && new Set(chosen).size===chosen.length &&
-      [...chosen].every(id=>moods.includes(id)) &&
+    return typeof period==="boolean" && (time===null || storedTimes.includes(time)) &&
+      (pain===null || storedPains.includes(pain)) && Array.isArray(chosen) &&
+      chosen.length<=2 && new Set(chosen).size===chosen.length &&
+      [...chosen].every(id=>storedMoods.includes(id)) &&
       (!stored || dotted || period || details(entry));
   }
   const copy=entry=>({...entry,moods:[...entry.moods]});
@@ -31,19 +35,31 @@ const checkIns=(store,today)=>{
     if(!valid(entry,true)) throw new Error("Unsupported check-in");
     return copy(entry);
   }
-  function canSave(day,entry,clearPotential=false){
-    if(!writable(day) || !valid(entry)) return false;
+  function prepare(day,entry,clearPotential){
+    if(!writable(day) || !valid(entry)) return null;
     const previous=get(day);
-    if(entry.period || details(entry)) return true;
+    const {time,moods:chosen,pain}=entry;
+    if(time!==null && time!==previous?.time && !times.includes(time)) return null;
+    if(pain!==null && pain!==previous?.pain && !pains.includes(pain)) return null;
+    // Form order can differ from the saved order. Only new choices face today's policy.
+    const unchanged=chosen.length===previous?.moods.length && chosen.every(id=>previous.moods.includes(id));
+    if(!unchanged && chosen.length>maxMoods) return null;
+    if(chosen.some(id=>!moods.includes(id) && !previous?.moods.includes(id))) return null;
     // With no answers left, keep pink or clear a bare mark, never delete both.
-    if(!previous?.potential) return false;
-    return clearPotential===true ? !details(previous) : details(previous);
-  }
-  function save(day,entry,clearPotential=false){
-    if(!canSave(day,entry,clearPotential)) return false;
-    if(clearPotential===true && !entry.period && !details(entry)) return remove(day);
+    if(!entry.period && !details(entry)){
+      if(!previous?.potential) return null;
+      if(clearPotential===true ? details(previous) : !details(previous)) return null;
+    }
     const next=copy(entry);
-    if(!entry.period && clearPotential!==true && get(day)?.potential) next.potential=true;
+    if(unchanged) next.moods=previous.moods;
+    if(!entry.period && clearPotential!==true && previous?.potential) next.potential=true;
+    return next;
+  }
+  const canSave=(day,entry,clearPotential)=>prepare(day,entry,clearPotential)!==null;
+  function save(day,entry,clearPotential=false){
+    const next=prepare(day,entry,clearPotential);
+    if(!next) return false;
+    if(clearPotential===true && !next.period && !details(next)) return remove(day);
     store.write(day,next);
     return true;
   }

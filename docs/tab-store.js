@@ -26,17 +26,13 @@ const tabStore=(rows=new Map())=>{
 
 const localDiary=(host,checkIns,today)=>{
   const key="loom.check-ins";
-  let snapshot,issue=null;
-  let rows=new Map();
-  let entries=checkIns(tabStore(rows),today);
-  try{
-    snapshot=host.localStorage.getItem(key);
-  }catch{
-    issue="unavailable";
-  }
-  if(!issue && snapshot!==null){
-    try{
-      const data=JSON.parse(snapshot);
+  // Decode both the original bytes and each proposed replacement. Never publish
+  // the staging Map: a change callback can keep its writer after returning.
+  function decode(raw){
+    const rows=new Map();
+    const {get,canSave,plan,times,moods,pains,maxMoods}=checkIns(tabStore(rows),today);
+    if(raw!==null){
+      const data=JSON.parse(raw);
       if(![1,2].includes(data.version) || !Array.isArray(data.rows) || Object.keys(data).length!==2)
         throw new Error("Unsupported snapshot");
       for(const pair of data.rows){
@@ -44,34 +40,54 @@ const localDiary=(host,checkIns,today)=>{
           throw new Error("Unsupported row");
         const [day,row]=pair;
         rows.set(day,row);
-        const entry=entries.get(day); // Validate even if today moved back.
+        const entry=get(day); // Validate even if today moved back.
         if(data.version===1 && entry.potential) throw new Error("Unsupported v1 record");
       }
-    }catch{
-      rows.clear();
-      issue="unsupported";
     }
+    return {rows,entries:Object.freeze({get,canSave,plan,times,moods,pains,maxMoods})};
   }
-  // Caller holds the write lock. tabStore replaces rows, never mutates them.
-  function commit(change){
-    if(issue) return issue;
-    const staged=new Map(rows);
-    const next=checkIns(tabStore(staged),today);
+  let snapshot,current,locks,issue=null;
+  try{
+    snapshot=host.localStorage.getItem(key);
+    current=decode(snapshot);
+  }catch{
+    issue=snapshot===undefined?"unavailable":"unsupported";
+    current=decode(null);
+  }
+  try{
+    if(host.navigator.locks?.request) locks=host.navigator.locks;
+  }catch{locks=null}
+  const blocked=issue || (!locks && "locks");
+  async function commit(change,active=()=>true,onSaved){
+    if(blocked) return blocked;
+    let pending=true,saved=false;
     try{
-      const storage=host.localStorage;
-      if(storage.getItem(key)!==snapshot) return "stale";
-      if(change(next)!==true) return false;
-      const value=JSON.stringify({version:2,rows:[...staged]});
-      storage.setItem(key,value);
-      snapshot=value;
-      rows=staged;
-      entries=next;
-      return true;
+      return await locks.request(key,{ifAvailable:true},lock=>{
+        if(!pending || active()!==true || !lock) return "failed";
+        pending=false;
+        const storage=host.localStorage;
+        if(storage.getItem(key)!==snapshot) return "stale";
+        const staged=new Map(current.rows); // tabStore replaces rows, never mutates them.
+        if(change(checkIns(tabStore(staged),today))!==true) return false;
+        const value=JSON.stringify({version:2,rows:[...staged]});
+        const next=decode(value);
+        if(active()!==true) return "failed";
+        if(storage.getItem(key)!==snapshot) return "stale";
+        storage.setItem(key,value);
+        snapshot=value;
+        current=next;
+        saved=true;
+        // An interruption can arrive before the lock request promise settles.
+        onSaved?.();
+        return true;
+      });
     }catch{
-      return "failed";
+      return saved || "failed";
+    }finally{
+      pending=false;
     }
   }
-  return {get entries(){return entries;},issue,commit};
+  return {get entries(){return current.entries;},issue,blocked,commit};
 };
 if(typeof module!=="undefined"){
   module.exports=tabStore;
