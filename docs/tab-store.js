@@ -58,9 +58,9 @@ const localDiary=(host,checkIns,today)=>{
     if(host.navigator.locks?.request) locks=host.navigator.locks;
   }catch{locks=null}
   const blocked=issue || (!locks && "locks");
-  async function commit(change,active=()=>true){
+  async function commit(change,active=()=>true,onSaved){
     if(blocked) return blocked;
-    let pending=true;
+    let pending=true,saved=false;
     try{
       return await locks.request(key,{ifAvailable:true},lock=>{
         if(!pending || active()!==true || !lock) return "failed";
@@ -76,10 +76,13 @@ const localDiary=(host,checkIns,today)=>{
         storage.setItem(key,value);
         snapshot=value;
         current=next;
+        saved=true;
+        // An interruption can arrive before the lock request promise settles.
+        onSaved?.();
         return true;
       });
     }catch{
-      return "failed";
+      return saved || "failed";
     }finally{
       pending=false;
     }

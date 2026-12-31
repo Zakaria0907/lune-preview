@@ -164,12 +164,13 @@ window.onload=async()=>{
   click('#selectDays');click(may(10));click('#log');
   assert(!find('#clearOption').hidden && !find('#period').checked,'manual decision after the day passes');
   click('[value=None]');click(save);grant();
-  await new Promise(requestAnimationFrame);
+  win.dispatchEvent(new Event('pagehide'));
+  assert(!find('#entry').open && !find('.demo[data-warning]'),'switch immediately after write cannot undo success');
+  await enter();
   assert(find(may(10)+'.potential') && find('#summary').textContent==='No pain','unrelated check-in keeps pink');
   click('#log');click('#clearPotential');click('#period');
   assert(!find('#clearPotential').checked,'confirm and clear are exclusive');
   click(save);grant();
-  await new Promise(requestAnimationFrame);
   assert(find(may(10)+'.period:not(.potential)') && find('#summary').textContent==='No pain','manual confirmation keeps details');
   click('#selectDays');click(may(12));
   const space=repeat=>find('#mark').dispatchEvent(new win.KeyboardEvent('keydown',{key:' ',bubbles:true,repeat}));
@@ -191,6 +192,15 @@ window.onload=async()=>{
   await confirmWrite(find(save));
   const edited=JSON.parse(localStorage.getItem('loom.check-ins')).rows[1][1];
   assert(edited.when==='Morning' && edited.mood.join()==='Low,Calm' && edited.pain==='None','time edit preserves prior answers');
+  click('[data-day="20452"]');click('#log');
+  for(const name of ['mood','when','pain']){
+    const [only,...others]=win.document.querySelectorAll(`#choices [name=${name}]`);
+    for(const input of others) input.remove();
+    only.click();
+    assert(!find(save).disabled,`single ${name} option can be selected`);
+    only.click();
+    assert(find(save).disabled,`single ${name} option can be cleared`);
+  }
   result.textContent='PASS';
 };
 </script>

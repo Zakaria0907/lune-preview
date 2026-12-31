@@ -67,7 +67,7 @@ async function persist(change){
     syncDate();
     if(cover.open || $("entry").open!==editing) pending=null;
     return pending===change && (!editing || formDay<=today);
-  });
+  },()=>finish(true));
   if(pending===change) finish(result || "failed");
 }
 const small = matchMedia("(max-width: 540px)");
@@ -418,7 +418,7 @@ for(const dialog of [$("about"),$("entry")]){
 }
 function limitMoods(){
   const full=$("feelings").querySelectorAll("[name=mood]:checked").length>=entries.maxMoods;
-  for(const mood of $("logForm").elements.namedItem("mood")) mood.disabled=full&&!mood.checked;
+  for(const mood of $("feelings").querySelectorAll("[name=mood]")) mood.disabled=full&&!mood.checked;
 }
 function openEntry(){
   if(pending) return;
@@ -479,7 +479,7 @@ $("logForm").onchange=e=>{
   if(input.name==="period" && input.checked) $("clearPotential").checked=false;
   if(input.name==="clearPotential" && input.checked) $("period").checked=false;
   if((input.name==="pain"||input.name==="when")&&input.checked) {
-    for(const cb of e.currentTarget.elements.namedItem(input.name)) if(cb!==input) cb.checked=false;
+    for(const cb of e.currentTarget.querySelectorAll(`[name=${input.name}]`)) if(cb!==input) cb.checked=false;
   }
   updateSave();
 };

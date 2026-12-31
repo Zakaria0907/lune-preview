@@ -183,6 +183,23 @@ test("missing, denied or revoked locks never publish a late change",async()=>{
   assert.deepEqual(diary.entries.get(jan1),full);
 });
 
+test("success is visible before the lock request settles",async()=>{
+  const host=fakeHost(v1);
+  let release,visible;
+  host.navigator.locks.request=(key,options,grant)=>new Promise(resolve=>{
+    const result=grant({name:key});
+    release=()=>resolve(result);
+  });
+  const diary=localDiary(host,checkIns,()=>jan1);
+  const pending=diary.commit(d=>d.toggle([jan1+1]),()=>true,()=>{
+    visible=diary.entries.get(jan1+1);
+  });
+  assert.equal(host.localStorage.writes,1);
+  assert.deepEqual(visible,{...empty,potential:true});
+  release();
+  assert.equal(await pending,true);
+});
+
 test("recheck expiry and stale bytes immediately before publishing a staged edit",async()=>{
   const host=fakeHost(v1), diary=localDiary(host,checkIns,()=>jan1);
   let now=0;
