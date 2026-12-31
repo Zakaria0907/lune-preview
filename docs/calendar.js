@@ -12,9 +12,11 @@ const format = (day,options) => new Date(day*dayMs).toLocaleDateString("en-US",{
 const full = date => format(date,{weekday:"long",year:"numeric",month:"long",day:"numeric"});
 const labels={
   Morning:"Morning",Afternoon:"Afternoon",Evening:"Evening",
-  Calm:"Calm",Happy:"Happy",Low:"Low",Tense:"Tense",
-  None:"No pain",Mild:"Mild pain",Moderate:"Moderate pain",Severe:"Severe pain"
+  Irritable:"Irritable",Anxious:"Anxious",Low:"Low",Calm:"Calm",Happy:"Happy",Tense:"Tense",
+  None:"No pain",Mild:"Mild",Moderate:"Moderate",Severe:"Severe",
+  Nausea:"Nausea",Bloating:"Bloating",Fatigue:"Fatigue"
 };
+const painLabel=id=>id==="None"?labels[id]:labels[id]+" pain";
 let today=localDay(), selected=today;
 let picked=null, cursor;
 const diary=localDiary(window,checkIns,()=>today);
@@ -201,10 +203,14 @@ function updateDetails(){
   $("dateTitle").textContent=name+", "+label;
   $("dateInfo").textContent=diary.issue?"Unavailable":locked?"Check-in not editable yet":
     log?.potential?"Potential period":future?"Upcoming day":!log?"No entry":log.period?"Period":labels[log.time]||"Check-in";
-  const feelings=[...(log?.moods??[]),log?.pain].map(id=>labels[id]).filter(Boolean).join(" · ");
-  if(feelings){
+  const feelings=log?.moods.map(id=>labels[id]) ?? [];
+  if(log?.pain) feelings.push(painLabel(log.pain));
+  const symptoms=log?.symptoms.map(id=>labels[id]) ?? [];
+  const count=feelings.length+symptoms.length;
+  if(count){
     const pill=document.createElement("span");
-    pill.textContent=feelings;
+    // Four labels fit on the narrowest phone. Keep longer summaries in two intact groups.
+    pill.textContent=count>4 ? feelings.join(" · ")+"\n"+symptoms.join(" · ") : [...feelings,...symptoms].join(" · ");
     $("summary").replaceChildren(pill);
   } else $("summary").replaceChildren();
   $("plus").toggleAttribute("hidden",Boolean(log)||future);
@@ -442,25 +448,35 @@ function openEntry(){
   function options(key,values,saved){
     // Keep historical answers in FormData even if they stop being offered on new days.
     const answers=Array.isArray(saved)?saved:saved?[saved]:[];
-    return [...new Set([...values,...answers])].map(value=>`<label><input type="checkbox" name="${key}" value="${value}" ${answers.includes(value)?"checked":""}><span>${labels[value]}</span></label>`).join("");
+    return [...new Set([...values,...answers])].map(value=>{
+      const name=key==="pain"?`aria-label="${painLabel(value)}"`:"";
+      return `<label><input type="checkbox" name="${key}" value="${value}" ${name} ${answers.includes(value)?"checked":""}><span>${labels[value]}</span></label>`;
+    }).join("");
   }
   $("choices").innerHTML=`
-    <fieldset id="when"><legend>Time of day<small>Optional</small></legend>
+    <fieldset id="when"><legend>Time of day <small>Optional</small></legend>
       <div class="options">${options("when",entries.times,prev?.time)}</div>
     </fieldset>
-    <fieldset id="feelings"><legend>How are you feeling?<small>Up to 2 moods</small></legend>
-      <div class="options">
-        ${options("mood",entries.moods,prev?.moods)}
+    <div id="feelings" role="group" aria-label="How are you feeling?">
+      <fieldset><legend>Mood <small>Up to 2</small></legend>
+        <div class="options">${options("mood",entries.moods,prev?.moods)}</div>
+      </fieldset>
+      <div id="pain" class="options" role="group" aria-labelledby="painTitle">
+        <div id="painTitle">Pain <small>Pick one or skip</small></div>
         ${options("pain",entries.pains,prev?.pain)}
       </div>
-    </fieldset>`;
+      <fieldset><legend>Symptoms <small>Any that apply</small></legend>
+        <div class="options">${options("symptom",entries.symptoms,prev?.symptoms)}</div>
+      </fieldset>
+    </div>`;
   limitMoods();
   updateSave();
   $("entry").showModal();
 }
 function draft(){
   const form=new FormData($("logForm"));
-  return {time:form.get("when"),period:form.has("period"),moods:form.getAll("mood"),pain:form.get("pain")};
+  return {time:form.get("when"),period:form.has("period"),moods:form.getAll("mood"),
+    pain:form.get("pain"),symptoms:form.getAll("symptom")};
 }
 function updateSave(){
   const future=formDay>today;

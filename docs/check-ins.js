@@ -1,33 +1,37 @@
 "use strict";
-// Fixed v1/v2 IDs, not display text. None is an explicit answer; null isn't.
+// Fixed stored IDs, not display text. None is an explicit answer; null isn't.
 const storedTimes=Object.freeze(["Morning","Afternoon","Evening"]);
-const storedMoods=Object.freeze(["Calm","Happy","Low","Tense"]);
+const storedMoods=Object.freeze(["Calm","Happy","Low","Tense","Irritable","Anxious"]);
+const storedSymptoms=Object.freeze(["Nausea","Bloating","Fatigue"]);
 const storedPains=Object.freeze(["None","Mild","Moderate","Severe"]);
 
 // Potential marks are explicit, not predictions. A missing day reads as undefined.
 const checkIns=(store,today,policy={})=>{
   const maxMoods=policy.maxMoods ?? 2;
   const times=policy.times ? Object.freeze([...policy.times]) : storedTimes;
-  const moods=policy.moods ? Object.freeze([...policy.moods]) : storedMoods;
+  const moods=Object.freeze(policy.moods ? [...policy.moods] : ["Irritable","Anxious","Low"]);
+  const symptoms=policy.symptoms ? Object.freeze([...policy.symptoms]) : storedSymptoms;
   const pains=policy.pains ? Object.freeze([...policy.pains]) : storedPains;
   const civilDay=day=>Number.isInteger(day) && Math.abs(day)<=100000000;
   function writable(day){
     const now=today();
     return civilDay(day) && civilDay(now) && day<=now;
   }
-  const details=entry=>entry.time!==null || entry.moods.length>0 || entry.pain!==null;
+  const details=entry=>entry.time!==null || entry.moods.length>0 || entry.symptoms.length>0 || entry.pain!==null;
+  const choices=(values,ids,limit=ids.length)=>Array.isArray(values) && values.length<=limit &&
+    new Set(values).size===values.length && [...values].every(id=>ids.includes(id));
   function valid(entry,stored=false){
     const dotted=stored && entry?.potential===true && entry.period===false;
-    if(!entry || Object.keys(entry).length!==(dotted?5:4) ||
-      !["period","time","moods","pain"].every(key=>Object.hasOwn(entry,key))) return false;
+    if(!entry || Object.keys(entry).length!==(dotted?6:5) ||
+      !["period","time","moods","pain","symptoms"].every(key=>Object.hasOwn(entry,key))) return false;
     const {period,time,moods:chosen,pain}=entry;
     return typeof period==="boolean" && (time===null || storedTimes.includes(time)) &&
-      (pain===null || storedPains.includes(pain)) && Array.isArray(chosen) &&
-      chosen.length<=2 && new Set(chosen).size===chosen.length &&
-      [...chosen].every(id=>storedMoods.includes(id)) &&
+      (pain===null || storedPains.includes(pain)) && choices(chosen,storedMoods,2) &&
+      choices(entry.symptoms,storedSymptoms) &&
       (!stored || dotted || period || details(entry));
   }
-  const copy=entry=>({...entry,moods:[...entry.moods]});
+  const copy=entry=>({...entry,moods:[...entry.moods],symptoms:[...entry.symptoms]});
+  const unchanged=(values,saved)=>values.length===saved?.length && values.every(id=>saved.includes(id));
   function get(day){
     if(!civilDay(day)) throw new RangeError("Invalid civil day");
     const entry=store.read(day);
@@ -42,16 +46,18 @@ const checkIns=(store,today,policy={})=>{
     if(time!==null && time!==previous?.time && !times.includes(time)) return null;
     if(pain!==null && pain!==previous?.pain && !pains.includes(pain)) return null;
     // Form order can differ from the saved order. Only new choices face today's policy.
-    const unchanged=chosen.length===previous?.moods.length && chosen.every(id=>previous.moods.includes(id));
-    if(!unchanged && chosen.length>maxMoods) return null;
+    const sameMoods=unchanged(chosen,previous?.moods);
+    if(!sameMoods && chosen.length>maxMoods) return null;
     if(chosen.some(id=>!moods.includes(id) && !previous?.moods.includes(id))) return null;
+    if(entry.symptoms.some(id=>!symptoms.includes(id) && !previous?.symptoms.includes(id))) return null;
     // With no answers left, keep pink or clear a bare mark, never delete both.
     if(!entry.period && !details(entry)){
       if(!previous?.potential) return null;
       if(clearPotential===true ? details(previous) : !details(previous)) return null;
     }
     const next=copy(entry);
-    if(unchanged) next.moods=previous.moods;
+    if(sameMoods) next.moods=previous.moods;
+    if(unchanged(entry.symptoms,previous?.symptoms)) next.symptoms=previous.symptoms;
     if(!entry.period && clearPotential!==true && previous?.potential) next.potential=true;
     return next;
   }
@@ -83,7 +89,7 @@ const checkIns=(store,today,policy={})=>{
     for(const {day,entry,future} of action.changes){
       if(action.plan.unmark && !details(entry)) store.remove(day);
       else{
-        const next=entry || {time:null,moods:[],pain:null};
+        const next=entry || {time:null,moods:[],pain:null,symptoms:[]};
         next.period=!action.plan.unmark && !future;
         if(action.plan.unmark) delete next.potential;
         else if(future) next.potential=true;
@@ -97,6 +103,6 @@ const checkIns=(store,today,policy={})=>{
     store.remove(day);
     return true;
   }
-  return {get,canSave,save,plan,toggle,remove,times,moods,pains,maxMoods};
+  return {get,canSave,save,plan,toggle,remove,times,moods,pains,symptoms,maxMoods};
 };
 if(typeof module!=="undefined") module.exports=checkIns;
