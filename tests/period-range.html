@@ -95,6 +95,14 @@ window.onload=async()=>{
   const box=wheel.getBoundingClientRect();
   const x=day(15).getBoundingClientRect().right-12;
   const edge={bubbles:true,pointerType:'mouse',isPrimary:true,clientX:x,clientY:box.bottom-1};
+  const outside={...edge,clientY:box.bottom+20};
+  day(15).dispatchEvent(new PointerEvent('pointermove',outside));
+  const crossed=picks();
+  day(15).dispatchEvent(new PointerEvent('pointermove',{...outside,clientX:box.left+15}));
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  assert(picks()===crossed,'moving below the wheel cannot paint untouched dates');
+  day(15).dispatchEvent(new PointerEvent('pointermove',outside));
   day(15).dispatchEvent(new PointerEvent('pointermove',edge));
   const deadline=performance.now()+3000;
   while(!day(50)?.matches('[aria-pressed=true]') && performance.now()<deadline){

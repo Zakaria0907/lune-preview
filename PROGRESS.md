@@ -98,3 +98,8 @@
 - Fixed four issues found in browser checks: fractional CSS grid rows accumulated up to 12.5 px error (round the step); a queued programmatic scroll cancelled a new hold (check actual displacement); cold WebKit could measure a zero-height wheel and show Invalid Date (initialize at load); rounding back after edge release hid the newest painted week (keep it visible). The cross-year fixture scrolls to expose the sixth row of December 2024 before dragging.
 - `./check` and all three fixtures passed in WebKit and Chromium. Isolated 320/375/390 and desktop probes covered both motions, interrupted opening, draft and held Enter safety, fictional records before and after cross-year confirmation, future blocking, stationary edge scrolling, origin rebasing and keyboard navigation. Chromium touch simulation distinguished flick from hold. No existing browser or records accessed.
 - Next: review locally and test physical iPhone scrolling, hold threshold, switches and snapshots before considering publication. The preview still resets on refresh.
+
+## Keep edge painting inside the calendar
+
+- Review found that dragging below the calendar and moving sideways could paint dates in the new column. WebKit reproduced three crossed dates becoming five because the outside pointer was clamped onto the grid. Stop edge movement outside the viewport and sample only the actual pointer position. Added the regression to the period fixture.
+- `./check` passed. The same off-grid pause kept exactly the original three dates in WebKit and Chromium. Next: physical iPhone review before any publication.

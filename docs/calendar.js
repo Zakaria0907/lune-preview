@@ -252,7 +252,7 @@ function paint(x,y){
 function scrollEdge(now){
   const {top,bottom,left,right}=wheel.getBoundingClientRect();
   const {x,y}=down;
-  if(x<left || x>right) return;
+  if(x<left || x>=right || y<top || y>=bottom) return;
   const edge=row*.43;
   const speed=Math.min(1,Math.max(0,(y-bottom+edge)/edge))-Math.min(1,Math.max(0,(top+edge-y)/edge));
   if(!speed) return;
@@ -261,7 +261,7 @@ function scrollEdge(now){
   renderWeeks();
   if(wheel.scrollTop!==before){
     const previous=cursor;
-    paint(x,Math.max(top+1,Math.min(bottom-1,y)));
+    paint(x,y);
     if(previous!==cursor) preview();
   }
   lastFrame=now;
