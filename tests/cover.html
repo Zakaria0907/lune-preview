@@ -57,6 +57,7 @@ window.onload=async()=>{
   await enter();
   assert(win.getComputedStyle(find('#calendar')).transform==='none','wheel has no lingering transform');
   find('#log').click();
+  find('#period').click();find('#firstDay').click();
   find('[value=Morning]').click();
   find('[value=Nausea]').click();
   win.dispatchEvent(new Event('pagehide'));

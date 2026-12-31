@@ -185,3 +185,9 @@
 
 - Replace the separate No pain control and Mild option with one row: No pain, Moderate, Severe. As before, tap again to clear; skipping pain is not an explicit No pain. Keep saved Mild answers on their original dates until deliberately cleared or changed. No changes to the storage key or v1/v2/v3 readers.
 - The new regression failed on the previous four-choice policy. `./check` now passes 20 tests and 11 assets. Added browser assertions for the row and historical edits. Next: independent review, CI and live mobile browser checks with fictional entries.
+
+## First day of a period
+
+- Keep a single period mark per date. Turn on **First day of this period** to optionally record when it was first noticed: Morning, Afternoon, Evening or Night. No guesses from missing or adjacent dates. An ordinary period day needs no timing. Unmarking removes the linked start and notice time only; switching off a bare mark can now be saved.
+- Keep the storage key, validation and locked saves. Write v4 after an explicit change. Read v1–v3 without reinterpreting old times, and show the old time editor only on dates with a previous answer. Updated the guide, versioned assets and all three browser fixtures.
+- Before implementation four checks failed: two new first-day cases and two assertions expecting the new version. `./check` now passes (22 tests, 11 assets), as do browser fixture syntax and `git diff --check`. Next: independent review, CI and live mobile browser verification with fictional entries. No local preview or physical device test.

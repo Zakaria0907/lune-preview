@@ -1,6 +1,7 @@
 "use strict";
 // Fixed stored IDs, not display text. None is an explicit answer; null isn't.
 const storedTimes=Object.freeze(["Morning","Afternoon","Evening"]);
+const noticeTimes=Object.freeze([...storedTimes,"Night"]);
 const storedMoods=Object.freeze(["Calm","Happy","Low","Tense","Irritable","Anxious"]);
 const storedSymptoms=Object.freeze(["Nausea","Bloating","Fatigue"]);
 const storedPains=Object.freeze(["None","Mild","Moderate","Severe"]);
@@ -22,7 +23,9 @@ const checkIns=(store,today,policy={})=>{
     new Set(values).size===values.length && [...values].every(id=>ids.includes(id));
   function valid(entry,stored=false){
     const dotted=stored && entry?.potential===true && entry.period===false;
-    if(!entry || Object.keys(entry).length!==(dotted?6:5) ||
+    const start=entry?.period===true && entry.firstDay===true;
+    const timed=start && noticeTimes.includes(entry.noticed);
+    if(!entry || Object.keys(entry).length!==(dotted?6:5)+Number(start)+Number(timed) ||
       !["period","time","moods","pain","symptoms"].every(key=>Object.hasOwn(entry,key))) return false;
     const {period,time,moods:chosen,pain}=entry;
     return typeof period==="boolean" && (time===null || storedTimes.includes(time)) &&
@@ -50,8 +53,9 @@ const checkIns=(store,today,policy={})=>{
     if(!sameMoods && chosen.length>maxMoods) return null;
     if(chosen.some(id=>!moods.includes(id) && !previous?.moods.includes(id))) return null;
     if(entry.symptoms.some(id=>!symptoms.includes(id) && !previous?.symptoms.includes(id))) return null;
-    // With no answers left, keep pink or clear a bare mark, never delete both.
+    // A mark alone can be switched off. Never erase independent answers with it.
     if(!entry.period && !details(entry)){
+      if(previous?.period && !details(previous)) return copy(entry);
       if(!previous?.potential) return null;
       if(clearPotential===true ? details(previous) : !details(previous)) return null;
     }
@@ -65,7 +69,7 @@ const checkIns=(store,today,policy={})=>{
   function save(day,entry,clearPotential=false){
     const next=prepare(day,entry,clearPotential);
     if(!next) return false;
-    if(clearPotential===true && !next.period && !details(next)) return remove(day);
+    if(!next.period && !next.potential && !details(next)) return remove(day);
     store.write(day,next);
     return true;
   }
@@ -91,8 +95,11 @@ const checkIns=(store,today,policy={})=>{
       else{
         const next=entry || {time:null,moods:[],pain:null,symptoms:[]};
         next.period=!action.plan.unmark && !future;
-        if(action.plan.unmark) delete next.potential;
-        else if(future) next.potential=true;
+        if(action.plan.unmark){
+          delete next.potential;
+          delete next.firstDay;
+          delete next.noticed;
+        }else if(future) next.potential=true;
         store.write(day,next);
       }
     }
@@ -103,6 +110,6 @@ const checkIns=(store,today,policy={})=>{
     store.remove(day);
     return true;
   }
-  return {get,canSave,save,plan,toggle,remove,times,moods,pains,symptoms,maxMoods};
+  return {get,canSave,save,plan,toggle,remove,times,noticeTimes,moods,pains,symptoms,maxMoods};
 };
 if(typeof module!=="undefined") module.exports=checkIns;
