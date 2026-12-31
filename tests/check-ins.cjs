@@ -84,3 +84,71 @@ test("unknown records block replacement, deletion and the entire selection",()=>
     assert.deepEqual(rows,original);
   }
 });
+
+const {localDiary}=tabStore;
+const v1='{"version":1,"rows":[[20453,{"period":true}],[20454,{"when":"Evening","period":false,"mood":["Low","Calm"],"pain":"None"}]]}';
+function fakeHost(value=null){
+  return {localStorage:{
+    value,writes:0,
+    getItem(key){assert.equal(key,"loom.check-ins");return this.value;},
+    setItem(key,data){assert.equal(key,"loom.check-ins");this.writes++;this.value=data;}
+  }};
+}
+
+test("frozen v1 snapshot survives clock rollback, edits, reopen and deletion",()=>{
+  const host=fakeHost(v1);
+  const past=localDiary(host,checkIns,()=>jan1-1);
+  assert.deepEqual(past.entries.get(jan1-1),{...empty,period:true});
+  assert.deepEqual(past.entries.get(jan1),full);
+  assert.equal(past.commit(d=>d.remove(jan1)),false);
+  assert.equal(host.localStorage.writes,0);
+  const open=()=>localDiary(host,checkIns,()=>jan1);
+  const diary=open();
+  assert.equal(diary.commit(d=>d.markPeriod([jan1,jan1-2])),true);
+  assert.deepEqual(open().entries.get(jan1),{...full,period:true});
+  assert.equal(diary.commit(d=>d.save(jan1-2,full)),true);
+  assert.deepEqual(open().entries.get(jan1-2),full);
+  assert.equal(diary.commit(d=>d.remove(jan1-2)),true);
+  assert.equal(open().entries.get(jan1-2),undefined);
+  assert.equal(host.localStorage.writes,3);
+});
+
+test("unsupported snapshots block the entire diary; other tabs cannot be overwritten",()=>{
+  for(const value of ["{",v1.replace('":1,','":2,'),v1.replace('{','{"extra":1,'),
+    v1.replace('20454','20453'),v1.replace('20454','1.5'),v1.replace('20454','0,1'),
+    v1.replace('"Evening"','"Night"'),v1.replace('"pain"','"extra":1,"pain"')]){
+    const host=fakeHost(v1);
+    const old=localDiary(host,checkIns,()=>jan1);
+    host.localStorage.value=value;
+    const blocked=localDiary(host,checkIns,()=>jan1);
+    assert.equal(blocked.issue,"unsupported");
+    assert.equal(blocked.entries.get(jan1-1),undefined);
+    assert.equal(blocked.commit(d=>d.save(jan1,full)),"unsupported");
+    assert.equal(old.commit(d=>d.remove(jan1)),"stale");
+    host.localStorage.value=null;
+    assert.equal(old.commit(d=>d.remove(jan1)),"stale");
+    assert.equal(host.localStorage.writes,0);
+  }
+});
+
+test("failed multi-day writes publish nothing, including on first save",()=>{
+  const host=fakeHost();
+  const diary=localDiary(host,checkIns,()=>jan1);
+  const mark=d=>d.markPeriod([jan1-1,jan1]);
+  const storage=host.localStorage;
+  const setItem=storage.setItem;
+  storage.setItem=()=>{throw new Error("quota");};
+  assert.equal(diary.commit(mark),"failed");
+  assert.equal(storage.value,null);
+  assert.equal(diary.entries.get(jan1-1),undefined);
+  assert.equal(diary.entries.get(jan1),undefined);
+  storage.setItem=setItem;
+  assert.equal(diary.commit(mark),true);
+  assert.equal(storage.writes,1);
+  assert.equal(diary.entries.get(jan1).period,true);
+  Object.defineProperty(host,"localStorage",{get(){throw new Error("denied");}});
+  assert.equal(diary.commit(d=>d.remove(jan1)),"failed");
+  const blocked=localDiary(host,checkIns,()=>jan1);
+  assert.equal(blocked.issue,"unavailable");
+  assert.equal(blocked.commit(mark),"unavailable");
+});

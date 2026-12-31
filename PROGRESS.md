@@ -109,3 +109,23 @@
 - The wheel now passes absolute civil days directly to the check-in model. Stable choice IDs are separate from display labels. The tab adapter preserves sparse period marks and full records, refuses unsupported records and adds no persistence. The welcome screen keeps the named full-screen button and 600 ms ribbon travel without the visible prompt.
 - Added a Dec 31 → Jan 1 browser regression preserving time, two moods and explicit No pain after confirmation. Independent review found no blockers. `./check` passed (4 tests, 10 assets), as did all three fixtures in WebKit and Chromium. Inspected 320/375/390 and desktop renders; checked keyboard, edge painting, interruption, idle and Chromium touch emulation. A temporary probe first compared JSON keys in the wrong order; corrected its expectation and reran both engines successfully.
 - Next: physical iPhone gesture and switch checks before considering publication. Only fictional records in isolated sessions were tested. Nothing published.
+
+## Local continuity for the fictional trial
+
+- The previous demo used only a tab Map. Future confirmed entries now use `loom.check-ins` on this browser origin. Keep the key and v1 reader independent of release URLs and display labels. The frozen v1 test covers bare periods and full check-ins; retain that fixture and add an explicit reader when the schema changes. There is no older persistent format to migrate.
+- Commit one validated snapshot per action under a Web Lock. Stale, unreadable or newer data is never replaced. Warn instead of pretending a blocked save succeeded. Cancel pending changes on further edits or the privacy cover. A synchronous lock denial initially left the page hidden or the draft without a warning; both access and requests are now guarded.
+- Fictional entries only. Pages on the same origin can read this storage. Clearing or losing browser data loses entries; Safari and Home Screen storage can differ. No backend or publication. Review origin isolation before real use.
+- Run each browser fixture in its own fresh context. A parent-frame lock raced the app in Chromium; wait for visible completion instead. On WebKit, wait until the new frame's first animation frame so pageshow doesn't interrupt the test reveal.
+- `./check` passed (7 tests, 10 assets). All three fixtures passed in isolated WebKit and Chromium at 320, 375 and 390 px. Verified reload, reopen with changed script URLs, two tabs, failed writes and retries, blocked storage, missing locks, delayed actions and phone layouts. Next: review the local trial before any release. Physical iPhone not tested.
+- Independent review caught a pending multi-day save losing its selection without warning at midnight. Reproduced in WebKit and Chromium, added a failing clock/lock regression, then interrupted pending saves on date change without dropping the unsaved selection. Both engines showed “Not saved” and a retry saved exactly the original day. `./check` passed (7 tests, 10 assets). Local only.
+
+## Keyboard access after changing months
+
+- With today fixed at April 2, 2026, selecting days in March and returning with Next left the only calendar tab stop on disabled April 16. Tab skipped to Cancel in WebKit and Chromium. The new check-in fixture assertion failed in both engines before the fix.
+- During selection, use today when a future fallback would skip visible eligible dates. Do not move focus on month changes or enable future dates. Updated the calendar cache URL and hashes.
+- `./check` passed (4 tests, 10 assets) and all three browser fixtures passed in both engines. Actual Tab reached April 2; checked the focus ring, arrow keys, Escape, PageDown, normal future browsing and emulated touch selection across month changes. Next: independent review before any release. Local only; no physical device test.
+
+## Browser saving and keyboard release
+
+- Combined local continuity (including the midnight guard) and the calendar tab stop. The keyboard fixture patch overlapped the new asynchronous deletion check; kept the awaited deletion and placed the tab stop assertion immediately after it. Updated the combined calendar URL and checksums.
+- `./check` passed (7 tests, 10 assets). Next: independent release review, CI and live verification with fictional data. No local browser rerun or physical phone test. The shared-origin warning still applies.

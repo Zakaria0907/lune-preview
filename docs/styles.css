@@ -94,6 +94,7 @@ body:has(dialog[open]){overflow:hidden}
 .close{width:36px;height:36px;box-shadow:0 0 0 1px #44496516}
 .sheet p{color:#51576c;line-height:1.48;letter-spacing:-.015em;margin:16px 0}
 .sheet .sample{font-size:.875rem;color:#676d81;margin:21px 0 16px}
+.demo[data-warning],form .sample[data-warning]{color:#903d2d;font-weight:550}
 .wide{width:100%}
 #logDate{margin:3px 0 24px;font-size:.9375rem}
 .color-note{gap:10px;font-size:.95rem;line-height:1.48;margin:10px 0}
