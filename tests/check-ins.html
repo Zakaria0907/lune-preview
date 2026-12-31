@@ -4,7 +4,7 @@
 <link rel="icon" href="../docs/loom-ribbon.png">
 <!-- Serve the repository root locally and open /tests/check-ins.html. -->
 <output>Running…</output>
-<iframe src="../docs/" width="390" height="844" title="Calendar under test"></iframe>
+<iframe src="../docs/" width="320" height="568" title="Calendar under test"></iframe>
 <script src="storage.js"></script>
 <script>
 const result=document.querySelector('output');
@@ -114,6 +114,9 @@ window.onload=async()=>{
   await confirmWrite(find(save));
   const maximum=['Irritable','Anxious','Moderate pain','Nausea','Bloating','Fatigue'];
   assert(maximum.every(label=>find('#summary').textContent.includes(label)),'summary includes every saved answer');
+  const viewBottom=find('.calendar-view').getBoundingClientRect().bottom;
+  assert(find('#log').getBoundingClientRect().bottom+6<=viewBottom && find('#summary').getBoundingClientRect().top>=viewBottom,
+    'compact view leaves room for the 3px keyboard outline and its 3px offset above the summary');
   // On April 2 the center of the calendar is still in the future.
   click('#prev');click('#selectDays');click('#next');
   assert(find('.day[tabindex="0"]')?.matches(':enabled[aria-current=date]'),'Tab reaches today during selection');
