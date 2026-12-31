@@ -84,7 +84,7 @@ let formDay, confirmingDelete;
 const wheel=$("wheel"), days=$("days");
 const monday=date=>date-weekday(date);
 const center=1000;
-let origin, row, first, visibleMonth, settle;
+let origin, row, first, visibleMonth, settle, roll;
 function dayButton(date){
   const el=document.createElement("button");
   const log=entries.get(date);
@@ -145,7 +145,12 @@ function renderWeeks(force=false){
   }
   highlight();
 }
+function stopRoll(){
+  cancelAnimationFrame(roll);
+  roll=null;
+}
 function drawCalendar(top=first){
+  stopRoll();
   origin=top-center*7;
   row=wheel.getBoundingClientRect().height/5;
   days.replaceChildren();
@@ -153,13 +158,36 @@ function drawCalendar(top=first){
   renderWeeks(true);
   updateDetails();
 }
-function showDay(date){
-  const start=monthOf(date);
-  const top=Math.max(monday(start),monday(date)-28);
-  drawCalendar(top);
+function showDay(date,smooth=false){
+  const top=Math.max(monday(monthOf(date)),monday(date)-28);
+  if(!smooth || matchMedia("(prefers-reduced-motion: reduce)").matches) return drawCalendar(top);
+  stopRoll();
+  highlight();
+  updateDetails();
+  const distance=(top-origin)/7-wheel.scrollTop/row;
+  if(!distance) return;
+  // Keep both ends of a long trip in motion. Skip whole weeks at peak speed.
+  let skip=Math.sign(distance)*Math.max(0,Math.floor(Math.abs(distance))-8);
+  const travel=distance-skip, duration=Math.min(460,220+30*Math.abs(travel));
+  const start=performance.now();
+  function step(now){
+    const t=Math.max(0,Math.min(1,(now-start)/duration));
+    if(skip && t>=.5){
+      drawCalendar(top-Math.sign(skip)*28);
+      skip=0;
+    }
+    // The virtual origin can move during a roll. Work back from the destination.
+    const remaining=travel*(1+Math.cos(Math.PI*t))/2;
+    wheel.scrollTop=((top-origin)/7-skip-remaining)*row;
+    renderWeeks();
+    roll=t<1?requestAnimationFrame(step):null;
+  }
+  roll=requestAnimationFrame(step);
 }
 function alignWeek(){
-  if(down) return;
+  if(roll || dragging) return;
+  // A press can interrupt the roll until just after the snap timer fires.
+  if(down){settle=setTimeout(alignWeek,180);return}
   wheel.scrollTop=Math.round(wheel.scrollTop/row)*row;
   renderWeeks();
 }
@@ -212,8 +240,9 @@ function moveMonth(n,focus=false){
   if(focus) focusDay(date);
 }
 $("today").onclick=()=>{
+  if(down) return;
   if(!picked) selected=today;
-  showDay(today);
+  showDay(today,true);
 };
 $("prev").onclick=()=>moveMonth(-1);
 $("next").onclick=()=>moveMonth(1);
@@ -510,6 +539,7 @@ function conceal(){
   $("reveal").classList.remove("keyboard");
   resetReveal();
   if(!cover.open) cover.showModal();
+  if(roll) showDay(today);
 }
 // Either half of a switch may be missing. Don't capture focus changes inside sheets.
 function onSwitch(){
@@ -522,6 +552,7 @@ for(const event of ["blur","focus","pagehide","pageshow"]) window.addEventListen
 // A suspended timer can run after the first input. Never let that input act below the cover.
 function activity(e){
   if(e.type==="pointermove" && !e.buttons) return;
+  if(roll && ["pointerdown","touchstart","wheel","keydown","click"].includes(e.type)) stopRoll();
   if(!cover.open){
     if(Date.now()>=deadline) conceal();
     else renewIdle();
@@ -586,6 +617,9 @@ window.addEventListener("load",()=>{
   conceal();
   new ResizeObserver(()=>{
     const height=wheel.getBoundingClientRect().height;
-    if(height && row!==height/5) drawCalendar();
+    if(height && row!==height/5){
+      if(roll) showDay(today);
+      else drawCalendar();
+    }
   }).observe(wheel);
 });
