@@ -461,10 +461,9 @@ function openEntry(){
       <fieldset><legend>Mood <small>Up to 2</small></legend>
         <div class="options">${options("mood",entries.moods,prev?.moods)}</div>
       </fieldset>
-      <div id="pain" class="options" role="group" aria-labelledby="painTitle">
-        <div id="painTitle">Pain <small>Pick one or skip</small></div>
-        ${options("pain",entries.pains,prev?.pain)}
-      </div>
+      <fieldset><legend>Pain <small>Pick one or skip</small></legend>
+        <div class="options">${options("pain",entries.pains,prev?.pain)}</div>
+      </fieldset>
       <fieldset><legend>Symptoms <small>Any that apply</small></legend>
         <div class="options">${options("symptom",entries.symptoms,prev?.symptoms)}</div>
       </fieldset>

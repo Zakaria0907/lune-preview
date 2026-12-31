@@ -111,12 +111,9 @@ fieldset{padding:0;border:0;min-width:0}
 #entry{scroll-padding-block:8px}
 #choices{display:grid;gap:20px;margin-top:20px}
 #feelings{display:grid;gap:inherit}
-legend,#painTitle{font-weight:545;font-size:.965rem;letter-spacing:-.02em;padding:0}
-legend{margin-bottom:9px}
+legend{font-weight:545;font-size:.965rem;letter-spacing:-.02em;padding:0;margin-bottom:9px}
 #choices small{font-size:.83rem;color:var(--muted);font-weight:415;margin-left:2px}
 .options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-#painTitle{grid-column:span 2;align-self:center}
-#pain label:has([value=None]) span{min-height:30px;font-size:.8125rem;border-radius:10px}
 .options label{cursor:pointer;position:relative}
 .options input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
 .options span{display:flex;align-items:center;justify-content:center;min-height:42px;font-size:.875rem;font-weight:470;border-radius:14px;background:#ffffffcf;box-shadow:0 0 0 1px #6d71941e;letter-spacing:-.02em;transition:background .2s,box-shadow .2s}

@@ -11,7 +11,7 @@ const checkIns=(store,today,policy={})=>{
   const times=policy.times ? Object.freeze([...policy.times]) : storedTimes;
   const moods=Object.freeze(policy.moods ? [...policy.moods] : ["Irritable","Anxious","Low"]);
   const symptoms=policy.symptoms ? Object.freeze([...policy.symptoms]) : storedSymptoms;
-  const pains=policy.pains ? Object.freeze([...policy.pains]) : storedPains;
+  const pains=Object.freeze(policy.pains ? [...policy.pains] : ["None","Moderate","Severe"]);
   const civilDay=day=>Number.isInteger(day) && Math.abs(day)<=100000000;
   function writable(day){
     const now=today();
