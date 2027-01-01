@@ -294,6 +294,10 @@ button:disabled { opacity: .5; cursor: default; }
 
 #summary span {
   display: block;
+  max-height: min(2lh + 10px, 43px);
+  overflow-y: auto;
+  pointer-events: auto;
+  overscroll-behavior: contain;
   width: fit-content;
   border-radius: 9px;
   padding: 5px 10px;

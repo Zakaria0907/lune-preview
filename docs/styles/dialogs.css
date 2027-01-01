@@ -37,7 +37,7 @@ body:has(dialog[open]) { overflow: hidden; }
 
 .sheet { padding: 30px; }
 
-.dialog-header h2 { font-size: 1.55rem; letter-spacing: -.048em; font-weight: 590; }
+.dialog-header h2, .sheet-scroll h2 { font-size: 1.55rem; letter-spacing: -.048em; font-weight: 590; }
 
 .close { width: 36px; height: 36px; flex: none; }
 
@@ -61,7 +61,8 @@ body:has(dialog[open]) { overflow: hidden; }
 #logForm[data-step]:not([data-step=feelings]) :is(#choices, .form-actions),
 #logForm[data-step=feelings] #choices > :not(#feelings),
 #logForm[data-step=period] #back,
-#logForm[data-step]:not([data-step=period]) #logFeelings,
+#logForm[data-step]:not([data-step=period]) #quick #logFeelings,
+#logForm[data-step=done] .feeling-card,
 #logForm[data-step]:not([data-step=time]) #skip {
   display: none;
 }
@@ -78,7 +79,8 @@ body:has(dialog[open]) { overflow: hidden; }
 #entry:has(#logForm:is([data-step=period], [data-step=start], [data-step=time])) {
   --top: max(3dvh, env(safe-area-inset-top), calc(50dvh - 18rem));
   margin-top: var(--top);
-  max-height: calc(100dvh - var(--top) - max(3dvh, env(safe-area-inset-bottom)));
+  --entry-height: calc(100dvh - var(--top) - max(3dvh, env(safe-area-inset-bottom)));
+  max-height: var(--entry-height);
 }
 
 #logForm:is([data-step=period], [data-step=start], [data-step=time]) .sample:empty { margin: 0; }
@@ -206,11 +208,22 @@ body:has(dialog[open]) { overflow: hidden; }
 
 fieldset { padding: 0; border: 0; min-width: 0; }
 
-#entry { scroll-padding-block: 8px; }
+#entry, #logForm > .sheet { scroll-padding-block: 8px; }
+
+#logForm:has(> .feeling-card) {
+  display: flex;
+  flex-direction: column;
+  --edge-inset: max(3dvh, env(safe-area-inset-top), env(safe-area-inset-bottom));
+  max-height: calc(var(--entry-height, 100dvh - 2 * var(--edge-inset)) - 2px);
+}
+
+#logForm > .sheet { overflow-y: auto; overscroll-behavior: contain; }
+
+#entry #logForm:not([data-step=done]) > .sheet { padding-bottom: 6px; }
 
 #choices { display: grid; gap: 20px; margin-top: 20px; }
 
-#feelings { display: grid; gap: inherit; }
+#choices #feelings { display: grid; gap: inherit; }
 
 legend {
   font-weight: 545;

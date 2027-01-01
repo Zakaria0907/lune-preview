@@ -1,5 +1,5 @@
 import { formatDay, fullDate, monthStart, weekday, yearOf } from "./dates.mjs?v=2841524e4e40";
-import { labels, painLabel } from "./check-in-labels.mjs?v=f77fddbc9f60";
+import { labels, painLabel } from "./check-in-labels.mjs?v=7ccfa38cfb61";
 
 export function dayButton(day, gridRow, records) {
   const button = document.createElement("button");
@@ -55,6 +55,7 @@ function renderSummary(entry) {
     pill.style.width = width;
     pill.style.height = height;
     pill.textContent = "";
+    pill.removeAttribute("tabindex");
     pill.setAttribute("aria-hidden", "true");
     entrance.reverse();
     const remove = () => pill.remove();
@@ -62,8 +63,8 @@ function renderSummary(entry) {
     return;
   }
 
-  // Four labels fit on the narrowest phone. Keep longer summaries in two intact groups.
-  const text = count > 4
+  // Group longer summaries by topic in the two-line scroll region.
+  const text = count > 4 && feelings.length && symptoms.length
     ? feelings.join(" · ") + "\n" + symptoms.join(" · ")
     : [...feelings, ...symptoms].join(" · ");
   if (summary.textContent === text) return;
@@ -71,6 +72,7 @@ function renderSummary(entry) {
   const progress = exiting?.currentTime;
   const pill = document.createElement("span");
   pill.textContent = text;
+  if (count > 4) pill.tabIndex = 0;
   summary.replaceChildren(pill);
   // A quick return should continue from the outgoing shape, not flash off.
   if (progress) {

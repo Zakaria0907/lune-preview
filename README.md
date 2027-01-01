@@ -34,9 +34,11 @@ Open each page below in its **own fresh browser context** and check for `PASS`. 
 | `index.html` | Accessible shell, form policy, guide, dialogs and inline Tabler icons with their MIT notice. |
 | `calendar.js` | Classic entry: connect the clock, diary and UI; gate pending writes and coordinate launch. |
 | `check-ins.js` | Model using an injected day clock and read/write/remove store. Stored IDs are independent of display text and current choices. |
-| `tab-store.js` | Row conversion and `loom.check-ins` snapshots. Read v1–v4; only an explicit, validated change under a lock writes v4. |
+| `tab-store.js` | Row conversion and `loom.check-ins` snapshots. Read v1–v5; only an explicit, validated change under a lock writes v5. Pain levels 1–5 map to None, Mild, Moderate, Strong and Severe; null means unanswered. |
 | `ui/week-calendar.mjs`, `ui/month-rows.mjs`, `ui/gestures.mjs` | Wheel, month layout, navigation and selection; native input, hold and edge painting. |
 | `ui/editor.mjs`, `ui/cover.mjs` | Draft and quick questions; privacy, idle handling and reveal animation. |
+| `ui/feelings.mjs`, `ui/feeling-controls.mjs` | Nested sheet, handle, optional slider and shared choice chips. Save logs just feelings on blank today; Done stages changes for the current draft. |
+| `meowmoji/` | Local artwork. See [sources and unverified redistribution terms](ARTWORK.md). |
 | `ui/dates.mjs`, `ui/day-display.mjs`, `ui/check-in-labels.mjs` | Civil-day arithmetic, calendar rendering and labels. |
 | `styles.css`, `styles/` | Ordered base, calendar, dialogs, responsive overrides and cover rules. |
 | `*.png`, `pearl.webp`, `Inter.woff2`, `Inter-license.txt` | Published artwork, font and license. Keep existing public paths for cached pages. |

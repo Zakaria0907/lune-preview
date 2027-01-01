@@ -1,0 +1,243 @@
+:root {
+  --tap: 44px;
+  --gutter: 10px;
+  --paper: #fdfdff;
+  --mist: #e9ebf2;
+  --divider: 1px solid #e4e5ee;
+  --sheet-radius: 32px;
+  --pill: 100vw;
+  --ease: .2s ease;
+  --rise: .42s;
+}
+
+.feeling-card {
+  flex: none;
+  margin: var(--gutter);
+  min-height: 56px;
+  padding: 0 18px;
+  border-radius: calc(var(--sheet-radius) - var(--gutter));
+  background: var(--mist);
+  justify-content: space-between;
+  font-weight: 550;
+  letter-spacing: -.025em;
+}
+
+.bottom-sheet {
+  width: min(100%, 480px);
+  height: 87dvh;
+  margin: auto auto 0;
+  border: 0;
+  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+  background: var(--paper);
+  /* Extend the surface through the few pixels of spring overshoot. */
+  box-shadow: 0 16px var(--paper);
+  overflow: hidden;
+}
+
+.bottom-sheet::backdrop {
+  background: #25273844;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.bottom-sheet[open] { animation: rise var(--rise) cubic-bezier(.2,.82,.27,1.065) both; }
+
+dialog.bottom-sheet[open]:not(#cover)::backdrop { animation-duration: var(--rise); }
+
+@keyframes rise {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+
+.bottom-sheet form {
+  --inset: clamp(16px, 6vw, 28px);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.sheet-handle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: var(--tap);
+  touch-action: none;
+  cursor: grab;
+}
+
+.sheet-handle::before {
+  content: "";
+  width: 40px;
+  height: 5px;
+  background: #c9ccda;
+  border-radius: var(--pill);
+}
+
+.sheet-scroll {
+  flex: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--inset) var(--inset);
+  scroll-padding: 8px;
+}
+
+.sheet-scroll h2 { outline: none; }
+
+.sheet-scroll > p { margin-top: 4px; color: var(--muted); font-size: .9375rem; letter-spacing: -.015em; }
+
+.sheet-footer {
+  flex: none;
+  padding: 14px var(--inset) max(16px, env(safe-area-inset-bottom));
+  border-top: var(--divider);
+}
+
+.sheet-footer p:not(:empty) { font-size: .875rem; margin-bottom: var(--gutter); }
+.sheet-footer .form-actions { margin: 0; }
+.sheet-footer button { min-height: var(--tap); }
+
+.secondary {
+  background: var(--mist);
+  font-weight: 560;
+  font-size: .965rem;
+  border-radius: var(--gutter);
+  letter-spacing: -.015em;
+}
+
+#feelingChoices { display: grid; gap: 24px; margin-top: 24px; }
+
+.bottom-sheet legend {
+  width: 100%;
+  font-size: 1.125rem;
+  font-weight: 590;
+  letter-spacing: -.035em;
+  padding-bottom: var(--gutter);
+  border-bottom: var(--divider);
+  margin-bottom: 14px;
+}
+
+.mood { --tint: #f1edff; --selected: #ded4ff; --edge: #8065c1; }
+.symptom { --tint: #e3f6ee; --selected: #bef0d9; --edge: #378363; }
+
+.chips { display: flex; flex-wrap: wrap; gap: var(--gutter); align-items: center; }
+.previous { margin-top: var(--gutter); color: var(--muted); font-size: .875rem; }
+.chip { position: relative; user-select: none; }
+
+.chip input, .slider input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chip span {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 16px 0 12px;
+  border-radius: var(--pill);
+  background: var(--tint);
+  color: var(--ink);
+  font-size: .9375rem;
+  letter-spacing: -.02em;
+  font-weight: 510;
+  pointer-events: none;
+  transition: background var(--ease), box-shadow var(--ease), transform var(--ease);
+}
+
+.chip img { object-fit: contain; }
+.chip input:checked + span { background: var(--selected); box-shadow: inset 0 0 0 1.5px var(--edge); }
+.chip input:active + span { transform: scale(.94); transition-duration: .08s; }
+
+.pain legend { margin: 0; }
+.pain-caption { display: grid; align-items: center; min-height: var(--tap); }
+.pain-caption > * { grid-area: 1/1; }
+.pain-caption > span { justify-self: center; font-weight: 540; letter-spacing: -.02em; }
+.pain-caption:has(button[hidden]) { color: var(--muted); }
+
+.pain-caption button {
+  justify-self: end;
+  font-size: .875rem;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  color: var(--muted);
+  font-weight: 520;
+}
+
+.outgoing { --offset: -5px; animation: word .08s ease-in reverse both; }
+.outgoing + #painValue span { display: block; animation: word .14s ease-out .08s both; }
+@keyframes word { from { opacity: 0; transform: translateY(var(--offset, 5px)); } }
+
+.slider {
+  --thumb: 28px;
+  --active: #a8aec0;
+  --fill: 0%;
+  position: relative;
+  display: grid;
+  align-items: center;
+  height: var(--tap);
+}
+
+.slider[data-level="1"] { --active: #ffc8db; }
+.slider[data-level="2"] { --active: #ff98b9; --fill: 25%; }
+.slider[data-level="3"] { --active: #f56793; --fill: 50%; }
+.slider[data-level="4"] { --active: #f34f5c; --fill: 75%; }
+.slider[data-level="5"] { --active: var(--red); --fill: 100%; }
+
+.slider input { appearance: none; touch-action: none; }
+.slider input::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: var(--thumb); }
+.slider input::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 0; }
+
+.track {
+  position: relative;
+  margin-inline: calc(var(--thumb) / 2);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 8px;
+  background: var(--mist);
+  border-radius: var(--pill);
+  pointer-events: none;
+}
+
+.track i { width: 8px; height: 8px; margin-inline: -4px; border-radius: 50%; background: #bac0d0; }
+.track::before, .track::after {
+  content: "";
+  position: absolute;
+  background: var(--active);
+  border-radius: var(--pill);
+  transition: background var(--ease), left .12s ease-out, width .12s ease-out;
+}
+
+.track::before { left: -4px; height: 100%; width: calc(var(--fill) + 4px); }
+.track::after {
+  left: var(--fill);
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 4px solid white;
+  box-shadow: 0 1px 6px #25273838;
+}
+
+.slider input:focus-visible + .track { outline-offset: 15px; }
+
+@media (hover: hover) {
+  .chip input:hover:not(:checked) + span { box-shadow: inset 0 0 0 1px var(--edge); }
+  .secondary:enabled:hover, .feeling-card:enabled:hover { background: #dee1eb; }
+  .pain-caption button:hover { color: var(--ink); }
+}
+
+@media (max-height: 600px) {
+  .feeling-card { min-height: var(--tap); }
+  #logForm:has(.feeling-card) #quick h3 { font-size: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .outgoing { display: none; }
+  .chip input:active + span, .bottom-sheet button:active, .feeling-card:active { transform: none; }
+}
