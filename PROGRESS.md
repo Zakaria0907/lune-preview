@@ -210,3 +210,4 @@
 - Baseline `1cf5e54`: `./check` passed (22 tests, 11 site files). All three browser fixtures passed in isolated WebKit and Chromium, normal and reduced motion. Captured 96 reference states at 320×568 and 390×844 with fictional records.
 - Moved the 22 unchanged test bodies into domain, storage and history suites under `tests/unit/`; standalone HTML fixtures now live in `tests/browser/`. The first split omitted `assert` in the mock host, causing 15 failures with blocked reads. Restored the import; `./check` passed again.
 - After the move all 12 browser runs passed. Next: strengthen fixture boundaries and the site check before separating browser responsibilities.
+- Expanded dense unit cases and added a frozen v4 snapshot alongside v1–v3. Verified an unrelated write preserves first notice, previous time, retired answers and a potential mark. `./check`: 23 passed, 11 assets OK.
