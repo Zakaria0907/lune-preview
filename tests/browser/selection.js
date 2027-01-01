@@ -1,4 +1,4 @@
-runFixture(async ({ win, find, enter }) => {
+runFixture(async ({ win, find, closeEntry, enter }) => {
   const doc = win.document;
   await enter();
   // A Tuesday Dec 31 and Wednesday Jan 1 share a row.
@@ -62,11 +62,11 @@ runFixture(async ({ win, find, enter }) => {
   assert(dates('.period') === '10,12', 'only confirmed days');
   find('#log').click();
   assert(!find('#choices input:checked'), 'no invented details');
-  find('#entry .close').click();
+  await closeEntry();
   day(10).click();
   find('#log').click();
   assert(details.every(value => find(`[value="${value}"]`).checked), 'existing details');
-  find('#entry .close').click();
+  await closeEntry();
   find('#selectDays').click();
   day(10).click();
   day(11).click();
@@ -74,7 +74,7 @@ runFixture(async ({ win, find, enter }) => {
   day(10).click();
   find('#log').click();
   assert(!find('#period').checked && details.every(value => find(`[value="${value}"]`).checked), 'unmark preserves all details');
-  find('#entry .close').click();
+  await closeEntry();
   const wheel = find('#wheel');
   wheel.scrollTop += day(31).getBoundingClientRect().height;
   await new Promise(requestAnimationFrame);
@@ -93,7 +93,7 @@ runFixture(async ({ win, find, enter }) => {
   find('#log').click();
   assert(find('#period').checked && yearEnd.every(value => find(`[value="${value}"]`).checked),
     'cross-year paint preserves two moods, explicit No pain and symptoms');
-  find('#entry .close').click();
+  await closeEntry();
   pointer('pointerdown', 15);
   await hold();
   const box = wheel.getBoundingClientRect();

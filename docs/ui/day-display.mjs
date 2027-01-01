@@ -43,13 +43,40 @@ function renderSummary(entry) {
   if (entry?.pain) feelings.push(painLabel(entry.pain));
   const symptoms = entry?.symptoms.map(id => labels[id]) ?? [];
   const count = feelings.length + symptoms.length;
-  if (!count) return summary.replaceChildren();
-  const pill = document.createElement("span");
+  if (!count) {
+    const pill = summary.firstElementChild;
+    if (!pill?.textContent) return;
+    const [entrance] = pill.getAnimations();
+    // Reversing at zero would restart from the fully visible end.
+    if (!entrance?.currentTime) return pill.remove();
+
+    // Clear the live label immediately. Only its empty shape travels back.
+    const { width, height } = getComputedStyle(pill);
+    pill.style.width = width;
+    pill.style.height = height;
+    pill.textContent = "";
+    pill.setAttribute("aria-hidden", "true");
+    entrance.reverse();
+    const remove = () => pill.remove();
+    entrance.finished.then(remove, remove);
+    return;
+  }
+
   // Four labels fit on the narrowest phone. Keep longer summaries in two intact groups.
-  pill.textContent = count > 4
+  const text = count > 4
     ? feelings.join(" · ") + "\n" + symptoms.join(" · ")
     : [...feelings, ...symptoms].join(" · ");
+  if (summary.textContent === text) return;
+  const exiting = summary.querySelector("[aria-hidden]")?.getAnimations()[0];
+  const progress = exiting?.currentTime;
+  const pill = document.createElement("span");
+  pill.textContent = text;
   summary.replaceChildren(pill);
+  // A quick return should continue from the outgoing shape, not flash off.
+  if (progress) {
+    const [entrance] = pill.getAnimations();
+    if (entrance) entrance.currentTime = progress;
+  }
 }
 
 export function renderDetails(day, month, records, screen) {
@@ -81,6 +108,7 @@ export function renderDetails(day, month, records, screen) {
 }
 
 export function renderSelection(count, plan) {
+  renderSummary();
   const mark = document.getElementById("mark");
   if (plan?.unmark) mark.textContent = "Unmark all";
   else if (plan?.potential) mark.textContent = plan.period ? "Mark days" : "Mark potential";

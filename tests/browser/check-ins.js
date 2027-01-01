@@ -1,4 +1,4 @@
-runFixture(async ({ win, find, click, enter, reopen }) => {
+runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
   await enter();
   const save = '[type=submit]';
   const visible = selector => find(selector).getClientRects().length > 0;
@@ -80,7 +80,7 @@ runFixture(async ({ win, find, click, enter, reopen }) => {
     now = '2026-04-02T04:00:08Z';
     click('#startNo');
     assert(find('#startNo').disabled && find('#entry .sample').textContent && !start.inert && time.inert, 'today changed before answer');
-    click('#entry .close');
+    await closeEntry();
     now = '2026-04-01T04:00:08Z';
     click('#today');
     assert(localStorage.getItem('loom.check-ins') === null, 'back and close discard answers');
@@ -157,7 +157,16 @@ runFixture(async ({ win, find, click, enter, reopen }) => {
     click('#period');
     click('[value=None]');
     await confirmWrite(find(save));
-    assert(find('#summary').textContent === 'No pain', 'explicit no pain');
+    const summary = find('#summary');
+    assert(summary.textContent === 'No pain', 'explicit no pain');
+    await Promise.all(summary.firstChild.getAnimations().map(a => a.finished));
+    click('#selectDays');
+    assert(!summary.textContent, 'selection clears the live summary immediately');
+    const reduced = win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    assert(reduced ? !summary.firstChild : summary.offsetHeight > 0, 'only the empty shape animates out');
+    click('#selectDays');
+    await Promise.all(summary.firstChild.getAnimations().map(a => a.finished));
+    assert(summary.textContent === 'No pain' && summary.childElementCount === 1, 'rapid return keeps the restored summary');
     click('#log');
     assert(!find('#period').checked && !find('#firstDay').checked && !find('[name=noticed]:checked'), 'unmark clears start');
     click('[value=None]');
@@ -222,7 +231,7 @@ runFixture(async ({ win, find, click, enter, reopen }) => {
       click('#log');
       assert(visible('#period') && find('#period').checked && find('#firstDay').checked === (answer !== '#startNo') &&
         find('[name=noticed]:checked')?.value === (day === 4 ? 'Morning' : undefined), 'saved period details for ' + answer);
-      click('#entry .close');
+      await closeEntry();
     }
     now = '2026-04-05T12:00:00Z';
     click('#today');
@@ -233,7 +242,7 @@ runFixture(async ({ win, find, click, enter, reopen }) => {
     await confirmWrite(find(save));
     click('#log');
     assert(visible('#period') && !find('#period').checked && find('[value=Fatigue]').checked, 'feelings save without bleeding');
-    click('#entry .close');
+    await closeEntry();
   }
 
   async function checkRollAndSelection() {
@@ -293,7 +302,7 @@ runFixture(async ({ win, find, click, enter, reopen }) => {
     assert(find(save).disabled, 'future form blocked');
     find('#logForm').requestSubmit();
     assert(find('#entry').open, 'future submit blocked');
-    click('#entry .close');
+    await closeEntry();
     click('#today');
     assert(find('#dateInfo').textContent === 'Period', 'stored day stable across clock changes');
     await reopen('next');
@@ -337,6 +346,27 @@ runFixture(async ({ win, find, click, enter, reopen }) => {
     click(may(10));
     click('#log');
     assert(visible('#period') && !find('#clearOption').hidden && !find('#period').checked, 'manual decision after the day passes');
+    await Promise.all(find('#entry').getAnimations().map(a => a.finished));
+    click('[value=None]');
+    grant = null;
+    click(save);
+    assert(grant, 'save waiting for a lock before dismissal');
+    click('#entry .close');
+    grant(); // The queued write must already be canceled, even mid-exit.
+    grant = null;
+    if (win.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      assert(!find('#entry').open, 'reduced motion closes immediately');
+    } else {
+      assert(find('#entry:modal'), 'entry stays modal during exit');
+      find('#logForm').requestSubmit();
+      click('#selectDays');
+      assert(!grant && find('#mark').hidden, 'no new write or tap-through during exit');
+      await waitFor(() => !find('#entry').open, 'entry exit');
+    }
+    assert(localStorage.getItem('loom.check-ins') === before, 'closing cancels the queued save');
+    click('#log');
+    assert(find('#entry:modal') && !find('[name=pain]:checked'), 'reopen without the discarded answer');
+    await waitFor(() => win.getComputedStyle(find('#entry')).opacity === '1', 'reopened editor becomes visible');
     click('[value=None]');
     click(save);
     grant();
@@ -351,6 +381,7 @@ runFixture(async ({ win, find, click, enter, reopen }) => {
     click(save);
     grant();
     assert(find(may(10) + '.period:not(.potential)') && find('#summary').textContent === 'No pain', 'manual confirmation keeps details');
+    await waitFor(() => !find('#entry').open, 'manual confirmation to close');
     click('#selectDays');
     click(may(12));
     const space = repeat => find('#mark').dispatchEvent(new win.KeyboardEvent('keydown', { key: ' ', bubbles: true, repeat }));
@@ -399,14 +430,14 @@ runFixture(async ({ win, find, click, enter, reopen }) => {
     await confirmWrite(find(save));
     click('#log');
     assert(find('#when [value=Morning]').checked && find('#noticed [value=Night]').checked, 'separate answers survive');
-    click('#entry .close');
+    await closeEntry();
     click('#selectDays');
     click('[data-day="20454"]');
     await confirmWrite(find('#mark'));
     click('#log');
     assert(!find('#firstDay').checked && !find('[name=noticed]:checked') && find('#when [value=Morning]').checked,
       'bulk unmark clears first notice but not previous time');
-    click('#entry .close');
+    await closeEntry();
     click('[data-day="20452"]');
     click('#log');
     for (const name of ['mood', 'pain', 'symptom']) {

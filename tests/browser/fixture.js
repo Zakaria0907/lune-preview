@@ -7,6 +7,11 @@ function runFixture(test) {
     const find = selector => win.document.querySelector(selector);
     const click = selector => find(selector).click();
 
+    async function closeEntry() {
+      click('#entry .close');
+      await waitFor(() => !find('#entry').open, 'entry to close');
+    }
+
     async function ready() {
       // Let pageshow re-cover first. Loading native modules can also outlast load.
       await new Promise(requestAnimationFrame);
@@ -29,7 +34,7 @@ function runFixture(test) {
     try {
       assert(localStorage.getItem('loom.check-ins') === null, 'Use a fresh browser context for each fixture.');
       await ready();
-      await test({ win, find, click, enter, reopen });
+      await test({ win, find, click, closeEntry, enter, reopen });
       result.textContent = 'PASS';
     } catch (error) {
       result.textContent = `FAIL: ${error.message}`;

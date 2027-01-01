@@ -13,6 +13,15 @@ dialog {
 
 dialog[open] { animation: appear .24s ease-out both; }
 
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open]:not(#cover)::backdrop { animation: shade .24s ease-out both; }
+}
+
+@keyframes shade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @keyframes appear {
   from { opacity: 0; transform: translateY(8px) scale(.98); }
   to { opacity: 1; transform: none; }
@@ -84,9 +93,9 @@ body:has(dialog[open]) { overflow: hidden; }
 
 #quick > div, #logFeelings, #logForm[data-step=start] #back { grid-column: 1/-1; }
 
-#quick .step { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s ease-out; }
+#quick .step { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s ease-in; }
 
-#quick .step:not([inert]) { grid-template-rows: 1fr; }
+#quick .step:not([inert]) { grid-template-rows: 1fr; transition-timing-function: ease-out; }
 
 /* Clip only the revealing content, leaving room for the keyboard focus ring. */
 #quick .step > div {

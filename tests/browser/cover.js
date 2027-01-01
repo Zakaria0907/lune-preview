@@ -1,4 +1,4 @@
-runFixture(async ({ win, find, enter }) => {
+runFixture(async ({ win, find, closeEntry, enter }) => {
   const cover = find('#cover');
   let now = win.Date.now();
   win.Date.now = () => now;
@@ -37,6 +37,15 @@ runFixture(async ({ win, find, enter }) => {
   }
   await enter();
   assert(win.getComputedStyle(find('#calendar')).transform === 'none', 'wheel has no lingering transform');
+  find('#guide').focus();
+  pressEnter();
+  await Promise.all(find('#about').getAnimations().map(a => a.finished));
+  find('#about .close').focus();
+  pressEnter();
+  await waitFor(() => !find('#about').open, 'guide to close');
+  assert(find('#guide:focus'), 'guide restores keyboard focus');
+  pressEnter(true);
+  assert(!find('#about').open, 'held Enter cannot reopen the guide');
   find('#log').click();
   let stamp = 0;
   function tap(selector) {
@@ -73,7 +82,7 @@ runFixture(async ({ win, find, enter }) => {
   assert(find('#entry [data-warning]') && askingFirstDay() &&
     localStorage.getItem('loom.check-ins') === null, 'a pending Yes then No cannot save under the cover');
   locks.request = request;
-  find('#entry .close').click();
+  await closeEntry();
   find('#prev').click(); // A blank past day opens the full editor.
   find('#log').click();
   find('#period').click();
