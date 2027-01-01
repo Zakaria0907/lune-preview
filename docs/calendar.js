@@ -2,64 +2,71 @@
 
 // Keep the public entry valid as a classic deferred script, including in a cached page.
 (async function startCalendar() {
-  const [dates, text] = await Promise.all([
+  const [dates, { createEditor }, text] = await Promise.all([
     import("./ui/dates.mjs?v=2841524e4e40"),
+    import("./ui/editor.mjs?v=00d39a8ce8fd"),
     import("./ui/check-in-labels.mjs?v=f77fddbc9f60")
   ]);
   const { localDay, monthStart, weekday, yearOf, formatDay, fullDate } = dates;
-  const { noticeLabels, labels, painLabel, showWarning } = text;
+  const { labels, painLabel, showWarning } = text;
   const $ = id => document.getElementById(id);
   let today=localDay(), selected=today;
   let picked=null, cursor;
-  const diary=localDiary(window,checkIns,()=>today);
-  let entries=diary.entries;
-  const footer=document.querySelector(".demo"), sample=$("logForm").querySelector(".sample");
-  const blocked=diary.blocked;
-  let pending,problem=blocked;
-  showWarning(footer,blocked);
+  const diary = localDiary(window, checkIns, () => today);
+  const { blocked } = diary;
+  const records = {
+    get today() { return today; },
+    get entries() { return diary.entries; },
+    blocked,
+    issue: diary.issue
+  };
+  let pending;
+  const writes = {
+    get pending() { return Boolean(pending); },
+    interrupt, persist
+  };
+  const footer = document.querySelector(".demo");
+  showWarning(footer, blocked);
+  const editor = createEditor(records, writes, syncDate);
 
   // A lock callback runs later. Never apply a draft after an edit, dismissal or cover.
-  function interrupt(){
-    if(pending) finish("failed");
+  function interrupt() {
+    if (pending) finish("failed");
   }
-  function finish(result){
-    pending=null;
-    problem=result===true?null:result;
-    if(!problem) entries=diary.entries;
-    if($("entry").open){
-      if(problem) updateSave();
-      else {
-        if(asking()) thankYou("Thank you!");
-        else $("entry").close();
-        drawCalendar();
-      }
-    }else{
-      showWarning(footer,problem);
-      if(!problem){
-        if(picked){
-          selected=[...picked].at(-1);
-          endSelection();
-        }else drawCalendar();
-        focusDay(selected);
-      }
+
+  function finish(result) {
+    pending = null;
+    const issue = result === true ? null : result;
+    if (editor.open) {
+      editor.finish(issue);
+      if (!issue) drawCalendar();
+      return;
     }
+    showWarning(footer, issue);
+    if (issue) return;
+    if (picked) {
+      selected = [...picked].at(-1);
+      endSelection();
+    } else drawCalendar();
+    focusDay(selected);
   }
-  async function persist(change){
-    if(blocked || pending) return;
-    pending=change;
-    const editing=$("entry").open;
-    const result=await diary.commit(change,()=>{
-      if(pending!==change) return false;
-      if(Date.now()>=deadline) conceal();
+
+  async function persist(change) {
+    if (blocked || pending) return;
+    pending = change;
+    const editing = editor.open;
+    const result = await diary.commit(change, () => {
+      if (pending !== change) return false;
+      if (Date.now() >= deadline) conceal();
       syncDate();
-      if(cover.open || $("entry").open!==editing) pending=null;
-      return pending===change && (!editing || (asking()?formDay===today:formDay<=today));
-    },()=>finish(true));
-    if(pending===change) finish(result || "failed");
+      if (cover.open || editor.open !== editing) pending = null;
+      return pending === change && (!editing || editor.dateAllowsSave);
+    }, () => finish(true));
+    if (pending === change) finish(result || "failed");
   }
+
   const small = matchMedia("(max-width: 540px)");
   const mid = matchMedia("(max-width: 400px)");
-  let formDay, confirmingDelete;
 
   // A five-week viewport over a moving origin. Keep the native scroller and
   // the touched button alive as weeks enter and leave the rendered window.
@@ -69,7 +76,7 @@
   let origin, row, first, visibleMonth, settle, roll;
   function dayButton(date){
     const el=document.createElement("button");
-    const log=entries.get(date);
+    const log=records.entries.get(date);
     el.className="day"+(log?.period?" period":log?.potential?" potential":"")+(date>today?" future":"");
     el.type="button";
     el.dataset.day=date;
@@ -179,8 +186,8 @@
   });
   function updateDetails(){
     if(picked) return;
-    const current=selected===today, log=entries.get(selected), future=selected>today;
-    const locked=future && !entries.plan([selected]);
+    const current=selected===today, log=records.entries.get(selected), future=selected>today;
+    const locked=future && !records.entries.plan([selected]);
     const showYear=yearOf(selected)!==yearOf(today) || yearOf(selected)!==yearOf(visibleMonth);
     const label=formatDay(selected,{month:small.matches?"short":"long",day:"numeric",year:showYear?"numeric":undefined});
     const name=current?"Today":formatDay(selected,{weekday:small.matches?"short":"long"});
@@ -254,14 +261,13 @@
     e.preventDefault();
   });
   function preview(){
-    if($("mark").hidden) problem=blocked;
     interrupt();
     const count=picked.size;
     highlight();
     $("days").classList.add("selecting");
     $("summary").hidden=$("log").hidden=true;
     $("mark").hidden=false;
-    const plan=entries.plan(picked);
+    const plan=records.entries.plan(picked);
     $("mark").disabled=!!blocked || !plan || dragging;
     $("mark").textContent=plan?.unmark?"Unmark all":plan?.potential?(plan.period?"Mark days":"Mark potential"):"Mark period";
     $("selectDays").querySelector("span").textContent="Cancel";
@@ -406,189 +412,13 @@
     dialog.querySelector(".close").onclick=()=>dialog.close();
     dialog.addEventListener("click",e=>{if(e.target===dialog) dialog.close()});
   }
-  function limitMoods(){
-    const full=$("feelings").querySelectorAll("[name=mood]:checked").length>=entries.maxMoods;
-    for(const mood of $("feelings").querySelectorAll("[name=mood]")) mood.disabled=full&&!mood.checked;
-  }
-  const logForm=$("logForm");
-  const questions={
-    period:"Do you have your period today?",
-    start:"Is this the first day of your period?",
-    time:"When did you first notice your period?",
-    feelings:"How are you feeling?"
+  $("log").onclick = event => {
+    if (pending) return;
+    const day = selected;
+    if (day > today) persist(writer => writer.toggle([day]));
+    else editor.edit(day, event);
   };
-  const asking=()=>["period","start","time"].includes(logForm.dataset.step);
-  let dismissTimer, lastTap;
-  function updateQuestions(){
-    const {step}=logForm.dataset;
-    $("startStep").inert=step==="period";
-    $("timeStep").inert=step!=="time";
-    for(const button of $("quick").querySelectorAll("button")){
-      const row=button.closest(".answers");
-      button.disabled=formDay!==today || !!row && row.id!==step+"Answers";
-    }
-    for(const [id,answered] of [["yes",step!=="period"],["startYes",step==="time"]]){
-      if(answered) $(id).setAttribute("aria-pressed","true");
-      else $(id).removeAttribute("aria-pressed");
-    }
-  }
-  function showStep(step,title=questions[step]){
-    problem=null;
-    showWarning(sample,null);
-    logForm.dataset.step=step;
-    if(asking()) updateQuestions();
-    const heading=step==="start" || step==="time" ? $(step+"Title") : $("logTitle");
-    heading.textContent=title;
-    if($("entry").open) heading.focus();
-  }
-  function thankYou(message){
-    showStep("done",message);
-    logForm.querySelector(".close").setAttribute("aria-label","Close");
-    dismissTimer=setTimeout(()=>$("entry").close(),1100);
-  }
-  $("quickTimes").innerHTML=entries.noticeTimes.map(value=>
-    `<button type="button" data-time="${value}">${noticeLabels[value]}</button>`).join("");
-  // Each tap in a burst must wait for a fresh press, including after a cover reveal.
-  logForm.addEventListener("click",e=>{
-    if(!logForm.dataset.step || !e.detail) return;
-    if(lastTap && e.timeStamp-lastTap.timeStamp<350 &&
-      Math.hypot(e.clientX-lastTap.clientX,e.clientY-lastTap.clientY)<36){
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      lastTap=e;
-    }else lastTap=asking()?e:null;
-  },true);
-  $("quick").onclick=e=>{
-    const button=e.target.closest("button");
-    if(!button || button.disabled || !asking() || formDay!==today) return;
-    const {step}=logForm.dataset;
-    if(button.id==="back"){
-      interrupt();
-      return showStep(step==="time"?"start":"period");
-    }
-    if(pending) return;
-    if(step==="period"){
-      if(button.id==="no") thankYou("Thank you! Nothing to log.");
-      if(button.id==="yes") showStep("start");
-      if(button.id==="logFeelings") showStep("feelings");
-      return;
-    }
-    if(step==="start" && button.id==="startYes") return showStep("time");
-    const entry={...draft(),period:true};
-    if(step==="time"){
-      entry.firstDay=true;
-      if(button.dataset.time) entry.noticed=button.dataset.time;
-      else if(button.id!=="skip") return;
-    }else if(button.id!=="startNo") return;
-    persist(next=>next.save(formDay,entry));
-  };
-  function openEntry(event){
-    if(pending) return;
-    problem=blocked;
-    if(selected>today){
-      const date=selected;
-      persist(next=>next.toggle([date]));
-      return;
-    }
-    formDay=selected;
-    const prev=entries.get(formDay);
-    $("logDate").textContent=fullDate(formDay);
-    clearTimeout(dismissTimer);
-    lastTap=event.detail?event:null;
-    logForm.querySelector(".close").setAttribute("aria-label","Close without saving");
-    delete logForm.dataset.step;
-    if(!prev && formDay===today && !blocked) showStep("period");
-    else $("logTitle").textContent=prev?"Edit check-in":"Daily check-in";
-    $("delete").hidden=!prev;
-    confirmingDelete=false;
-    $("delete").textContent="Delete";
-    $("period").checked=Boolean(prev?.period);
-    $("period").nextElementSibling.textContent=prev?.potential?"Confirm bleeding":"Period logged";
-    $("firstDay").checked=Boolean(prev?.firstDay);
-    $("clearOption").hidden=!prev?.potential;
-    $("clearPotential").checked=false;
-    function options(key,values,saved){
-      const text=key==="noticed"?noticeLabels:labels;
-      // Keep historical answers in FormData even if they stop being offered on new days.
-      const answers=Array.isArray(saved)?saved:saved?[saved]:[];
-      return [...new Set([...values,...answers])].map(value=>{
-        const name=key==="pain"?`aria-label="${painLabel(value)}"`:"";
-        return `<label><input type="checkbox" name="${key}" value="${value}" ${name} ${answers.includes(value)?"checked":""}><span>${text[value]}</span></label>`;
-      }).join("");
-    }
-    $("choices").innerHTML=`
-      <fieldset id="noticed"><legend>${questions.time} <small>Optional</small></legend>
-        <div class="options">${options("noticed",entries.noticeTimes,prev?.noticed)}</div>
-      </fieldset>
-      ${prev?.time?`<fieldset id="when"><legend>Previous time of day <small>Optional</small></legend>
-        <div class="options">${options("when",entries.times,prev.time)}</div>
-      </fieldset>`:""}
-      <div id="feelings" role="group" aria-label="${questions.feelings}">
-        <fieldset><legend>Mood <small>Up to 2</small></legend>
-          <div class="options">${options("mood",entries.moods,prev?.moods)}</div>
-        </fieldset>
-        <fieldset><legend>Pain <small>Pick one or skip</small></legend>
-          <div class="options">${options("pain",entries.pains,prev?.pain)}</div>
-        </fieldset>
-        <fieldset><legend>Symptoms <small>Any that apply</small></legend>
-          <div class="options">${options("symptom",entries.symptoms,prev?.symptoms)}</div>
-        </fieldset>
-      </div>`;
-    limitMoods();
-    updateSave();
-    $("entry").showModal();
-  }
-  function draft(){
-    const form=new FormData($("logForm"));
-    const entry={time:form.get("when"),period:form.has("period"),moods:form.getAll("mood"),
-      pain:form.get("pain"),symptoms:form.getAll("symptom")};
-    if(entry.period && form.has("firstDay")){
-      entry.firstDay=true;
-      if(form.has("noticed")) entry.noticed=form.get("noticed");
-    }
-    return entry;
-  }
-  function updateSave(){
-    $("firstDayOption").hidden=$("firstDay").disabled=!$("period").checked;
-    $("noticed").hidden=$("noticed").disabled=!$("period").checked || !$("firstDay").checked;
-    const future=formDay>today;
-    $("delete").disabled=!!blocked || future;
-    $("logForm").querySelector("[type=submit]").disabled=!!blocked || !entries.canSave(formDay,draft(),$("clearPotential").checked);
-    showWarning(sample,problem);
-    const changed=asking() && formDay!==today;
-    if(asking()) updateQuestions();
-    if(changed) sample.textContent="The date changed. Close and choose the day again.";
-    else if(future) sample.textContent="This date is now in the future. You can’t save it yet.";
-  }
-  $("log").onclick=openEntry;
-  $("logForm").onchange=e=>{
-    interrupt();
-    confirmingDelete=false;
-    $("delete").textContent="Delete";
-    const input=e.target;
-    if(input.name==="mood") limitMoods();
-    if(input.name==="period" && input.checked) $("clearPotential").checked=false;
-    if(input.name==="clearPotential" && input.checked) $("period").checked=false;
-    if(["pain","when","noticed"].includes(input.name)&&input.checked) {
-      for(const cb of e.currentTarget.querySelectorAll(`[name=${input.name}]`)) if(cb!==input) cb.checked=false;
-    }
-    updateSave();
-  };
-  $("logForm").onsubmit=e=>{
-    e.preventDefault();
-    syncDate();
-    if(asking() || logForm.dataset.step==="done") return;
-    const entry=draft(), clear=$("clearPotential").checked;
-    if(entries.canSave(formDay,entry,clear)) persist(next=>next.save(formDay,entry,clear));
-  };
-  $("delete").onclick=()=>{
-    if(!confirmingDelete){
-      interrupt();
-      confirmingDelete=true;
-      $("delete").textContent="Confirm delete";return;
-    }
-    persist(next=>next.remove(formDay));
-  };
+
   let actionDay;
   function syncDate(event){
     const day=localDay();
@@ -601,11 +431,11 @@
       else if(event.key==="Enter") event.preventDefault();
     }
     if(day===today)return;
-    if(!$("entry").open) interrupt();
+    if(!editor.open) interrupt();
     cancelGesture();
-    const follow=!picked && today===selected && !$("entry").open;
+    const follow=!picked && today===selected && !editor.open;
     today=day;
-    if($("entry").open) updateSave();
+    if(editor.open) editor.refresh();
     if(picked) preview();
     if(follow){selected=today;showDay(today)}
     else drawCalendar();
@@ -678,7 +508,7 @@
   document.addEventListener("keydown",e=>{
     if(e.key!=="Enter") return;
     if(!e.repeat) coverEnter=cover.open;
-    else if(cover.open || coverEnter || ($("entry").open && logForm.dataset.step)) e.preventDefault();
+    else if(cover.open || coverEnter || editor.inQuickFlow) e.preventDefault();
   });
   cover.onkeydown=e=>{if(e.key==="Tab") $("reveal").classList.add("keyboard")};
   cover.oncancel=e=>e.preventDefault();
@@ -687,7 +517,7 @@
     if(reveal || !cover.open || (e.detail && !coverPress)) return;
     renewIdle();
     if(matchMedia("(prefers-reduced-motion: reduce)").matches){
-      lastTap=e.detail?e:null;
+      editor.rememberTap(e);
       cover.close();return;
     }
     const box=cover.getBoundingClientRect();
@@ -697,7 +527,7 @@
     // The trailing edge of the feather must pass even the farthest corner.
     reveal=[cover.animate({"--radius":["0%","108%"]},{duration:450,easing:"ease-out",fill:"both"})];
     // Return to an existing sheet in place. Otherwise show just the ribbon first.
-    if(!$("entry").open && !$("about").open){
+    if(!editor.open && !$("about").open){
       for(const [selector,x,y,delay] of [
         [".branding",0,-14,450],
         [".toolbar, #calendar",-18,0,525],
