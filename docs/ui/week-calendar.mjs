@@ -1,6 +1,6 @@
 import { formatDay, monthStart, weekday } from "./dates.mjs?v=2841524e4e40";
 import { showWarning } from "./check-in-labels.mjs?v=f77fddbc9f60";
-import { dayButton, renderDetails, renderSelection } from "./day-display.mjs?v=d4c86348aed7";
+import { dayButton, renderDetails, renderSelection } from "./day-display.mjs?v=ac46abb9591d";
 import { dayFrom, trackGestures } from "./gestures.mjs?v=8a41947338b8";
 
 // The CSS track has 1,000 weeks on either side of the five-week viewport.
@@ -253,7 +253,7 @@ export function createCalendar(records, writes) {
     writes.interrupt();
     highlight();
     days.classList.add("selecting");
-    document.getElementById("summary").hidden = document.getElementById("log").hidden = true;
+    document.getElementById("log").hidden = true;
     mark.hidden = false;
     const plan = records.entries.plan(pickedDays);
     mark.disabled = !!records.blocked || !plan || gesture.dragging;
@@ -266,7 +266,7 @@ export function createCalendar(records, writes) {
     gesture.stop();
     pickedDays = null;
     days.classList.remove("selecting");
-    document.getElementById("summary").hidden = document.getElementById("log").hidden = false;
+    document.getElementById("log").hidden = false;
     mark.hidden = true;
     selectDays.querySelector("span").textContent = "Select days";
     redraw();

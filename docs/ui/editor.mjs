@@ -41,7 +41,8 @@ function choiceFields(entries, previous) {
     </div>`;
 }
 
-export function createEditor(records, writes, syncDate) {
+// A cached calendar entry may load the new module without a dismissal handler.
+export function createEditor(records, writes, syncDate, dismiss = dialog => dialog.close()) {
   const byId = id => document.getElementById(id);
   const dialog = byId("entry");
   const form = byId("logForm");
@@ -103,7 +104,7 @@ export function createEditor(records, writes, syncDate) {
   function thankYou(message) {
     showStep("done", message);
     closeButton.setAttribute("aria-label", "Close");
-    dismissTimer = setTimeout(() => dialog.close(), 1100);
+    dismissTimer = setTimeout(() => dismiss(dialog), 1100);
   }
 
   function refresh() {
@@ -232,12 +233,17 @@ export function createEditor(records, writes, syncDate) {
     problem = issue;
     if (problem) refresh();
     else if (asking()) thankYou("Thank you!");
-    else dialog.close();
+    else dismiss(dialog);
   }
 
   return {
     edit, refresh, finish, rememberTap,
-    get open() { return dialog.open; },
+    discard() {
+      clearTimeout(dismissTimer);
+      writes.discard();
+    },
+    // A dismissed draft no longer pins the calendar to yesterday at midnight.
+    get open() { return dialog.open && !dialog.inert; },
     get inQuickFlow() { return dialog.open && Boolean(form.dataset.step); },
     get dateAllowsSave() { return asking() ? formDay === records.today : formDay <= records.today; }
   };

@@ -267,7 +267,7 @@ button:disabled { opacity: .5; cursor: default; }
   white-space: pre-line;
   letter-spacing: -.015em;
   font-weight: 510;
-  animation: appear .24s ease-out;
+  animation: appear .24s ease-out both;
 }
 
 .demo[data-warning] + #summary { bottom: calc(27px + env(safe-area-inset-bottom)); }

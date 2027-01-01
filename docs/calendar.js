@@ -4,8 +4,8 @@
 (async function startCalendar() {
   const [{ localDay }, { createCalendar }, { createEditor }, { createCover }] = await Promise.all([
     import("./ui/dates.mjs?v=2841524e4e40"),
-    import("./ui/week-calendar.mjs?v=74fbf29e9115"),
-    import("./ui/editor.mjs?v=00d39a8ce8fd"),
+    import("./ui/week-calendar.mjs?v=cc3a1090fa0c"),
+    import("./ui/editor.mjs?v=fabfc6f951d8"),
     import("./ui/cover.mjs?v=45ee5f65c467")
   ]);
 
@@ -24,9 +24,11 @@
     interrupt, persist,
     discard() { pending = null; }
   };
-  const editor = createEditor(records, writes, syncDate);
+  const editor = createEditor(records, writes, syncDate, dismiss);
   const calendar = createCalendar(records, writes);
   const guide = document.getElementById("about");
+  const entry = document.getElementById("entry");
+  let finishExit;
 
   // Preserve the draft or selection with a warning on interruption. Only an
   // explicit dismissal discards a pending action silently.
@@ -66,16 +68,54 @@
     if (day > today) persist(writer => writer.toggle([day]));
     else editor.edit(day, event);
   };
-  document.getElementById("guide").onclick = () => guide.showModal();
-  document.getElementById("done").onclick = () => guide.close();
-  for (const dialog of [guide, document.getElementById("entry")]) {
-    dialog.querySelector(".close").onclick = () => dialog.close();
+
+  // Discard at intent, not at the end of the animation: a lock may arrive
+  // during the exit. Keep native modality and scroll lock until the last frame.
+  function dismiss(dialog) {
+    if (!dialog.open || finishExit) return;
+    if (dialog === entry) editor.discard();
+    const motion = dialog.getAnimations({ subtree: true }).filter(animation =>
+      animation.animationName === "appear" || animation.animationName === "shade");
+    if (cover.open || !motion.some(animation => animation.currentTime > 0)) return dialog.close();
+
+    dialog.inert = true;
+    function close() {
+      if (finishExit !== close) return;
+      finishExit = null;
+      dialog.inert = false;
+      dialog.close();
+      // Flush the closed style. Otherwise WebKit can reuse the reversed,
+      // transparent animation and inert focus state on a same-frame reopen.
+      dialog.getAnimations();
+    }
+    finishExit = close;
+    for (const animation of motion) animation.reverse();
+    // Switching to reduced motion cancels the animations instead of finishing.
+    Promise.allSettled(motion.map(animation => animation.finished)).then(close);
+  }
+
+  const guideButton = document.getElementById("guide");
+  guideButton.onclick = () => guide.showModal();
+  guideButton.onkeydown = event => {
+    // Closing restores focus here while Enter can still be repeating.
+    if (event.repeat && event.key === "Enter") event.preventDefault();
+  };
+  document.getElementById("done").onclick = () => dismiss(guide);
+  for (const dialog of [guide, entry]) {
+    dialog.querySelector(".close").onclick = () => dismiss(dialog);
     dialog.addEventListener("click", event => {
-      if (event.target === dialog) dialog.close();
+      if (event.target === dialog) dismiss(dialog);
     });
+    dialog.oncancel = event => {
+      event.preventDefault();
+      dismiss(dialog);
+    };
   }
   document.addEventListener("keydown", event => {
-    if (!cover.open && event.key === "Escape" && !guide.open) calendar.escape();
+    if (cover.open || event.key !== "Escape") return;
+    if (!guide.open && !entry.open) return calendar.escape();
+    event.preventDefault();
+    dismiss(guide.open ? guide : entry);
   });
 
   function syncDate(event) {
@@ -105,7 +145,19 @@
     setTimeout(watchDate, Math.min(60000, midnight - now));
   }
   watchDate();
-  const cover = createCover({ calendar, editor, interrupt, syncDate });
+  const cover = createCover({
+    calendar, editor, syncDate,
+    interrupt() {
+      finishExit?.();
+      interrupt();
+    }
+  });
+  // Inert prevents native activation, but not scripted clicks or requestSubmit.
+  for (const type of ["click", "keydown", "submit"]) document.addEventListener(type, event => {
+    if (!finishExit) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
   // Privacy intercepts expired input before the calendar can act on it.
   for (const event of ["pointerdown", "keydown", "click"]) document.addEventListener(event, syncDate, true);
 
