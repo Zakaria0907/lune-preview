@@ -5,7 +5,7 @@
   const [{ localDay }, { createCalendar }, { createEditor }, { createCover }] = await Promise.all([
     import("./ui/dates.mjs?v=2841524e4e40"),
     import("./ui/week-calendar.mjs?v=8f6ea9c0f434"),
-    import("./ui/editor.mjs?v=563d5eea4352"),
+    import("./ui/editor.mjs?v=3b44b7a5773b"),
     import("./ui/cover.mjs?v=810c500071fd")
   ]);
 

@@ -51,7 +51,7 @@ export function createFeelings(form, dismiss, onChange, apply) {
   body.append(...form.childNodes);
   form.classList.remove("sheet");
   form.append(body, card);
-  card.className = "feeling-card";
+  card.className = "neutral feeling-card";
   card.setAttribute("aria-haspopup", "dialog");
   card.innerHTML = `<span>How are you feeling?</span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`;
   document.body.insertAdjacentHTML("beforeend", `
@@ -66,8 +66,8 @@ export function createFeelings(form, dismiss, onChange, apply) {
         <footer class="sheet-footer">
           <p class="sample" id="feelingsWarning" role="status"></p>
           <div class="form-actions">
-            <button class="secondary wide" id="cancelFeelings" type="button">Cancel</button>
-            <button class="primary wide" id="applyFeelings" type="submit">Save</button>
+            <button class="neutral wide" id="cancelFeelings" type="button">Cancel</button>
+            <button class="neutral wide" id="applyFeelings" type="submit">Save</button>
           </div>
         </footer>
       </form>
