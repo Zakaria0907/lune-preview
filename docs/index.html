@@ -9,10 +9,10 @@
  <meta name="description" content="A cycle calendar for logging periods, moods, pain and symptoms.">
  <link rel="icon" type="image/png" sizes="64x64" href="loom-ribbon.png">
  <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
- <link rel="stylesheet" href="styles.css?v=e1df8f473532">
+ <link rel="stylesheet" href="styles.css?v=b724e4569361">
  <script src="check-ins.js?v=35684c8951f3" defer></script>
  <script src="tab-store.js?v=f7242b2f1580" defer></script>
- <script src="calendar.js?v=9bb16f70dbaa" defer></script>
+ <script src="calendar.js?v=a3830d36e070" defer></script>
 <!-- Tabler Icons v3.34.1 · https://github.com/tabler/tabler-icons/tree/v3.34.1/icons/outline
 MIT License
 
@@ -120,14 +120,30 @@ SOFTWARE.
     <h2 id="logTitle" tabindex="-1">Daily check-in</h2><button type="button" class="close" aria-label="Close without saving"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button>
    </div>
    <p id="logDate"></p>
-   <section id="quick" aria-labelledby="logTitle">
-    <button type="button" id="yes"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Yes</button>
-    <button type="button" id="no"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>No</button>
-    <div id="quickTimes"></div>
+   <div id="quick">
+    <div class="answers" id="periodAnswers" role="group" aria-labelledby="logTitle">
+     <button type="button" id="yes"><span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path id="yesIcon" d="M5 12l5 5L20 7"/></svg>Yes</span></button>
+     <button type="button" id="no"><span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path id="noIcon" d="M18 6L6 18M6 6l12 12"/></svg>No</span></button>
+    </div>
+    <div class="step" id="startStep" inert>
+     <div>
+      <h3 id="startTitle" tabindex="-1"></h3>
+      <div class="answers" id="startAnswers" role="group" aria-labelledby="startTitle">
+       <button type="button" id="startYes"><span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#yesIcon"/></svg>Yes</span></button>
+       <button type="button" id="startNo"><span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#noIcon"/></svg>No</span></button>
+      </div>
+     </div>
+    </div>
+    <div class="step" id="timeStep" inert>
+     <div>
+      <h3 id="timeTitle" tabindex="-1"></h3>
+      <div id="quickTimes" role="group" aria-labelledby="timeTitle"></div>
+     </div>
+    </div>
     <button type="button" id="logFeelings">Log feelings</button>
     <button type="button" id="back">Back</button>
     <button type="button" id="skip">Skip</button>
-   </section>
+   </div>
    <label class="period-toggle"><input type="checkbox" name="period" id="period"><span>Period logged</span></label>
    <label class="period-toggle" id="clearOption" hidden><input type="checkbox" name="clearPotential" id="clearPotential"><span>Clear potential</span></label>
    <label class="period-toggle" id="firstDayOption" hidden><input type="checkbox" name="firstDay" id="firstDay"><span>First day of this period</span></label>

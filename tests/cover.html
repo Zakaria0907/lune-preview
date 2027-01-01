@@ -63,8 +63,10 @@ window.onload=async()=>{
     Object.defineProperty(event,'timeStamp',{value:stamp+=200});
     find(selector).dispatchEvent(event);
   }
-  tap('#yes');tap('#yes');tap('#yes');
-  find('#yes').focus();pressEnter(true);
+  tap('#yes');tap('#startYes');tap('#startYes');
+  find('#startYes').focus();
+  assert(find('#startYes:focus'),'keyboard reaches the active answer');
+  pressEnter(true);
   assert(find('#logForm').dataset.step==='start','repeated taps and held Enter stop on the next question');
   const locks=win.navigator.locks, request=locks.request;
   let grant;
@@ -74,11 +76,11 @@ window.onload=async()=>{
     win.dispatchEvent(new Event('pagehide'));
     stamp+=500;
     find('#reveal').dispatchEvent(new win.PointerEvent('pointerdown',{bubbles:true}));
-    tap('#reveal');tap('#no');
+    tap('#reveal');tap('#startNo');
     assert(!cover.open && !grant,'double tap to reveal cannot save the answer underneath');
   }
-  find('#no').click();
-  assert(find('#logForm').dataset.step==='start','no thanks before a successful write');
+  find('#startNo').focus();pressEnter();
+  assert(grant && find('#logForm').dataset.step==='start','no thanks before a successful write');
   win.dispatchEvent(new Event('pagehide'));
   grant();
   await enter();
