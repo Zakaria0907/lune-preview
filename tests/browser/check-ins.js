@@ -231,7 +231,9 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     click(save);
     assert(find(save).textContent === 'Confirm removal' && snapshot() === before, 'emptying a check-in needs confirmation');
     const repeat = new win.KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
-    assert(!find(save).dispatchEvent(repeat), 'held Enter cannot confirm removal');
+    for (const selector of [save, '#period']) {
+      assert(!find(selector).dispatchEvent(repeat), 'held Enter cannot confirm removal even by implicit submission');
+    }
     await confirmWrite(find(save));
     assert(find('#dateInfo').textContent === 'No entry' && !JSON.parse(snapshot()).rows.length, 'confirmation removes the row');
     click('#log');

@@ -63,8 +63,8 @@ function renderSummary(entry) {
     return;
   }
 
-  // Group longer summaries by topic in the two-line scroll region.
-  const text = count > 4 && feelings.length && symptoms.length
+  // Group short lists by topic; let larger sets wrap into the available space.
+  const text = count > 4 && count <= 6 && feelings.length && symptoms.length
     ? feelings.join(" · ") + "\n" + symptoms.join(" · ")
     : [...feelings, ...symptoms].join(" · ");
   if (summary.textContent === text) return;
@@ -72,7 +72,10 @@ function renderSummary(entry) {
   const progress = exiting?.currentTime;
   const pill = document.createElement("span");
   pill.textContent = text;
-  if (count > 4) pill.tabIndex = 0;
+  if (count > 4) {
+    pill.className = "long";
+    pill.tabIndex = 0;
+  }
   summary.replaceChildren(pill);
   // A quick return should continue from the outgoing shape, not flash off.
   if (progress) {

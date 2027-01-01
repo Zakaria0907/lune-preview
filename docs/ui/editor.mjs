@@ -1,6 +1,6 @@
 import { fullDate } from "./dates.mjs?v=2841524e4e40";
 import { labels, noticeLabels, showWarning } from "./check-in-labels.mjs?v=7ccfa38cfb61";
-import { createFeelings } from "./feelings.mjs?v=fb324899cfce";
+import { createFeelings } from "./feelings.mjs?v=88a3864254dd";
 
 const questions = {
   period: "Do you have your period today?",
@@ -190,15 +190,18 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
     lastTap = event.detail ? event : null;
   }
 
-  form.addEventListener("click", event => {
-    if (!event.detail || !(form.dataset.step || event.target === saveButton)) return;
-    if ((asking() || confirmingRemoval) && lastTap && event.timeStamp - lastTap.timeStamp < 350 &&
+  function guardBurst(event) {
+    if (!event.detail) return;
+    if (lastTap && event.timeStamp - lastTap.timeStamp < 350 &&
       Math.hypot(event.clientX - lastTap.clientX, event.clientY - lastTap.clientY) < 36) {
       event.preventDefault();
       event.stopImmediatePropagation();
       rememberTap(event);
-    } else rememberTap(event);
-  }, true);
+    } else if (event.target.closest("button") || event.target === event.currentTarget) rememberTap(event);
+    else lastTap = null; // Repeated chip taps are intentional toggles.
+  }
+  dialog.addEventListener("click", guardBurst, true);
+  byId("feelings").addEventListener("click", guardBurst, true);
 
   byId("quickTimes").innerHTML = records.entries.noticeTimes.map(value =>
     `<button type="button" data-time="${value}">${noticeLabels[value]}</button>`).join("");
@@ -241,8 +244,9 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
     refresh();
   };
 
-  saveButton.onkeydown = event => {
-    if (confirmingRemoval && event.repeat && event.key === "Enter") event.preventDefault();
+  // Enter on a checkbox can also submit the form implicitly.
+  form.onkeydown = event => {
+    if (event.repeat && event.key === "Enter") event.preventDefault();
   };
 
   form.onsubmit = event => {

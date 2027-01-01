@@ -1,6 +1,6 @@
 /* Preserve cascade order: shared controls, views, compact overrides, then the full-screen cover. */
 @import "styles/base.css?v=8c0d3abf8125";
-@import "styles/calendar.css?v=c6ab7247f8a7";
+@import "styles/calendar.css?v=c0d060178d74";
 @import "styles/dialogs.css?v=8e0e3b970e1a";
 @import "styles/responsive.css?v=0d2b47eea1a3";
 @import "styles/feelings.css?v=d8c083053712";

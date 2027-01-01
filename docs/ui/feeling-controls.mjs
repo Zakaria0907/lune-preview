@@ -78,7 +78,7 @@ export function createFeelingControls(container, onChange) {
     slider.onkeydown = event => {
       if ([" ", "Enter"].includes(event.key)) {
         event.preventDefault();
-        select();
+        if (!event.repeat) select();
       } else if (!pain && ["Home", "ArrowLeft", "ArrowDown", "PageDown"].includes(event.key)) {
         choose(entries.pains[0]);
       }

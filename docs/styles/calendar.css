@@ -294,10 +294,6 @@ button:disabled { opacity: .5; cursor: default; }
 
 #summary span {
   display: block;
-  max-height: min(2lh + 10px, 43px);
-  overflow-y: auto;
-  pointer-events: auto;
-  overscroll-behavior: contain;
   width: fit-content;
   border-radius: 9px;
   padding: 5px 10px;
@@ -311,6 +307,18 @@ button:disabled { opacity: .5; cursor: default; }
   animation: appear .24s ease-out both;
 }
 
+/* A border keeps offscreen lines out of the padding of a scrolling summary. */
+#summary:has(.long) { bottom: calc(12px + env(safe-area-inset-bottom)); }
+#summary .long {
+  max-height: min(3lh + 8px, 58px);
+  border-block: 4px solid transparent;
+  padding-block: 0;
+  overflow-y: auto;
+  pointer-events: auto;
+  overscroll-behavior: contain;
+}
+
+.demo[data-warning] + #summary .long { max-height: min(2lh + 8px, 43px); }
 .demo[data-warning] + #summary { bottom: calc(27px + env(safe-area-inset-bottom)); }
 
 .demo[data-warning] + #summary span { animation: none; }

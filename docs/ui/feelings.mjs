@@ -1,4 +1,4 @@
-import { createFeelingControls } from "./feeling-controls.mjs?v=1c5b1b9e01a3";
+import { createFeelingControls } from "./feeling-controls.mjs?v=b25aed93548e";
 import { showWarning } from "./check-in-labels.mjs?v=7ccfa38cfb61";
 
 // Only the handle captures vertical gestures. The body scrolls natively and
