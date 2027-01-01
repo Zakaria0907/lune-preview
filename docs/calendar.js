@@ -4,7 +4,7 @@
 (async function startCalendar() {
   const [{ localDay }, { createCalendar }, { createEditor }, { createCover }] = await Promise.all([
     import("./ui/dates.mjs?v=2841524e4e40"),
-    import("./ui/week-calendar.mjs?v=838a1c204261"),
+    import("./ui/week-calendar.mjs?v=f3308e3236bb"),
     import("./ui/editor.mjs?v=a10db9c3c7ff"),
     import("./ui/cover.mjs?v=97749e88348b")
   ]);

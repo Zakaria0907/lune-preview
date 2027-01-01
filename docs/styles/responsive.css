@@ -1,11 +1,11 @@
 @media (max-width: 1000px) {
   .branding { padding: var(--space-5) 30px; }
-  main { padding-block: 90px 0; }
+  main { padding-block: 90px var(--gap); }
 }
 
 @media (max-height: 810px) and (min-width: 701px) {
   .branding { padding-top: var(--space-4); }
-  main { padding-block: 76px 0; }
+  main { padding-block: 76px var(--gap); }
   .calendar-layout {
     --space: var(--space-4);
     --row: clamp(48px, 7.45vh, 60px);
@@ -15,35 +15,28 @@
 
 @media (max-width: 700px) {
   :root { --button-text: var(--text-sm); --sheet-pad: var(--space-6); }
-  .branding { padding: calc(var(--space-5) + env(safe-area-inset-top)) 6vw 0; }
+  .branding { padding: calc(var(--gutter) + env(safe-area-inset-top)) 6vw 0; }
   .brand { font-size: 1.65rem; gap: 7px; }
   .brand img { width: 25px; height: 38px; }
-  main { padding: calc(88px + env(safe-area-inset-top)) 6vw 13px; }
+  main { padding: calc(62px + env(safe-area-inset-top)) 6vw var(--gap); }
   .calendar-layout {
     --size: clamp(34px, 9.55vw, 48px);
     --row: clamp(48px, 13vw, 61px);
     --space: clamp(var(--space-4), 2.6vh, var(--space-6));
   }
   .calendar-layout.months {
-    --controls: calc(339px + env(safe-area-inset-top));
-    --space: 13px;
+    --controls: calc(299px + env(safe-area-inset-top));
+    --space: clamp(7px, 2dvh - var(--gutter, 10px), 14px);
     --size: min(clamp(32px, 9.55vw, 48px), var(--row) - var(--space-2, 8px));
   }
   .actions { grid-template-columns: repeat(2, minmax(0, 9.25rem)); gap: var(--space-3); }
   h1 { font-size: clamp(1.0625rem, 5.3vw, 1.75rem); white-space: nowrap; }
-  .toolbar { margin-inline-end: calc(-1 * var(--space-2)); }
-  .nav { gap: var(--gap); }
   .today-btn { border-block-width: 5px; padding-inline: 11px; font-size: var(--text-xs); }
   .weekdays, #wheel { margin-inline: calc(-1 * var(--space-2)); }
-  .weekdays { font-size: var(--text-xs); margin-bottom: var(--space-2); }
+  .weekdays { font-size: var(--text-xs); margin-bottom: var(--space-1); }
   .day { font-size: clamp(.925rem, 3.9vw, 1.0625rem); }
   #dateTitle { font-size: clamp(.975rem, 4vw, 1.125rem); }
   #dateInfo { font-size: .835rem; margin-top: 3px; }
-}
-
-@media (max-width: 480px) {
-  h1 { line-height: 1.05; }
-  h1 span { display: block; font-size: .9rem; margin: .15em 0 0; }
 }
 
 @media (max-width: 400px) {
@@ -57,33 +50,16 @@
   .branding, main { padding-inline: var(--space-4); }
   .today-btn { padding-inline: 7px; font-size: var(--text-tiny); }
   .calendar-layout { --size: 32px; }
+  /* Fit seven 44px targets at 320px. */
+  .weekdays, #wheel { margin-inline: calc(-1 * var(--gutter)); }
   #dateTitle { font-size: .9rem; }
   #summary span { font-size: var(--text-tiny); padding-inline: 7px; }
   #dateInfo { font-size: var(--text-xs); }
   .guide-list { gap: var(--space-2); font-size: .85rem; }
 }
 
-@media (max-width: 700px) and (min-height: 651px) and (max-height: 700px) {
-  main:has(.months) { padding-block: calc(77px + env(safe-area-inset-top)) var(--gap); }
-}
-
-@media (max-width: 700px) and (max-height: 700px) {
-  .calendar-layout.months {
-    --controls: calc(323px + env(safe-area-inset-top));
-    --space: 11px;
-  }
-}
-
-@media (max-width: 700px) and (max-height: 650px) {
-  .branding { padding-top: calc(var(--gutter) + env(safe-area-inset-top)); }
-  main { padding-block: calc(64px + env(safe-area-inset-top)) var(--gap); }
-  .calendar-layout { --space: 11px; --row: 44.4px; --size: clamp(32px, 9.55vw, 38px); }
-}
-
 @media (max-width: 700px) and (max-height: 600px) {
-  .weekdays { margin-bottom: var(--space-1); }
-  .calendar-layout.months { --space: var(--space-2, 8px); }
-  .months #calendar { padding-bottom: var(--space-2); }
+  .calendar-layout.months { --reserve: var(--space-1, 4px); }
 }
 
 @media (max-height: 720px) {

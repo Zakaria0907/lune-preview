@@ -7,6 +7,13 @@ function runFixture(test) {
     const find = selector => win.document.querySelector(selector);
     const click = selector => find(selector).click();
 
+    function pageMonth(key) {
+      const day = find('.day[tabindex="0"]');
+      day.focus({ preventScroll: true });
+      const event = new win.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      assert(!day.dispatchEvent(event) && find('.day:focus[aria-pressed=true]'), `${key} selects and focuses a day`);
+    }
+
     async function closeEntry() {
       click('#entry .close');
       await waitFor(() => !find('#entry').open, 'entry to close');
@@ -34,7 +41,7 @@ function runFixture(test) {
     try {
       assert(localStorage.getItem('loom.check-ins') === null, 'Use a fresh browser context for each fixture.');
       await ready();
-      await test({ win, find, click, closeEntry, enter, reopen });
+      await test({ win, find, click, pageMonth, closeEntry, enter, reopen });
       result.textContent = 'PASS';
     } catch (error) {
       result.textContent = `FAIL: ${error.message}`;

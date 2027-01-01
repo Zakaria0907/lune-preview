@@ -9,10 +9,10 @@
     <meta name="description" content="A cycle calendar for logging periods, moods, pain and symptoms.">
     <link rel="icon" type="image/png" sizes="64x64" href="loom-ribbon.png">
     <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="styles.css?v=c3659e01f98c">
+    <link rel="stylesheet" href="styles.css?v=0569356677b0">
     <script src="check-ins.js?v=f958f26d9091" defer></script>
     <script src="tab-store.js?v=7e79ff51ea5f" defer></script>
-    <script src="calendar.js?v=889973096bf6" defer></script>
+    <script src="calendar.js?v=7a7b083412d2" defer></script>
 
 <!-- Tabler Icons v3.34.1 · https://github.com/tabler/tabler-icons/tree/v3.34.1/icons/outline
 MIT License
@@ -62,15 +62,7 @@ SOFTWARE.
         <section class="calendar-layout" aria-labelledby="month">
           <div class="toolbar">
             <h1 id="month" aria-live="polite" aria-atomic="true"></h1>
-            <div class="nav">
-              <button class="today-btn" id="today">Today</button>
-              <button id="prev" class="button icon-only" aria-label="Previous month">
-                <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path id="upIcon" d="M6 15l6 -6l6 6"/></svg>
-              </button>
-              <button id="next" class="button icon-only" aria-label="Next month">
-                <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path id="downIcon" d="M6 9l6 6l6 -6"/></svg>
-              </button>
-            </div>
+            <button class="today-btn" id="today">Today</button>
           </div>
 
           <div id="calendar">
@@ -124,10 +116,6 @@ SOFTWARE.
           </button>
         </div>
         <ul class="guide-list" role="list">
-          <li>
-            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#upIcon" y="-4"/><use href="#downIcon" y="4"/></svg>
-            <span>Switch months or scroll by week.</span>
-          </li>
           <li>
             <i aria-hidden="true" class="example now">8</i>
             <span>Look for the dot on today’s date. When it scrolls away, tap <b>Click to go today</b> to return.</span>
@@ -241,5 +229,7 @@ SOFTWARE.
         </div>
       </form>
     </dialog>
+    <!-- Cached calendar modules assign onclick to both IDs before revealing the page. -->
+    <template id="prev"></template><template id="next"></template>
   </body>
 </html>
