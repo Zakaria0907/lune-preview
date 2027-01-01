@@ -22,6 +22,22 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
     assert(Math.abs(a.left + b.right - doc.documentElement.clientWidth) < 1, 'centered actions');
     return a.top;
   }
+  async function logFeelings(choices, level) {
+    find('#logFeelings').click();
+    for (const value of choices) find(`[value="${value}"]`).click();
+    find('#painLevel').value = level;
+    find('#painLevel').dispatchEvent(new win.Event('input'));
+    await confirmWrite(find('#applyFeelings'));
+    await confirmWrite(find('#logForm [type=submit]'));
+  }
+  async function verifyFeelings(choices, pain) {
+    find('#logFeelings').click();
+    assert(choices.every(value => find(`[value="${value}"]`).checked) &&
+      doc.querySelectorAll('#feelings input:checked').length === choices.length &&
+      find('#painLevel').getAttribute('aria-valuetext') === pain, 'paint preserves exactly the feelings logged');
+    await confirmWrite(find('#cancelFeelings'));
+    await closeEntry();
+  }
   await doc.fonts.ready;
   find('#prev').click(); // All dates in the previous month are eligible.
   const wheel = find('#wheel');
@@ -33,9 +49,8 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
   assert(Math.abs(rect(1).top - wheel.getBoundingClientRect().top) < 1, 'December starts at top');
   day(10).click();
   find('#log').click();
-  const details = ['Irritable', 'Anxious', 'Moderate', 'Nausea', 'Bloating', 'Fatigue'];
-  for (const value of details) find(`[value="${value}"]`).click();
-  await confirmWrite(find('[type=submit]'));
+  const details = ['Angry', 'Anxious', 'Nausea', 'Headache', 'Fatigue'];
+  await logFeelings(details, 3);
   const editTop = actionRow('#log');
   const hold = () => new Promise(resolve => setTimeout(resolve, 310));
   const picks = () => dates('.day[aria-pressed=true]');
@@ -71,24 +86,22 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
   assert(dates('.period') === '10,12', 'only confirmed days');
   find('#log').click();
   assert(!find('#choices input:checked'), 'no invented details');
-  await closeEntry();
+  await verifyFeelings([], 'Not set');
   day(10).click();
   find('#log').click();
-  assert(details.every(value => find(`[value="${value}"]`).checked), 'existing details');
-  await closeEntry();
+  await verifyFeelings(details, 'Moderate pain');
   find('#selectDays').click();
   day(10).click();
   day(11).click();
   await confirmWrite(find('#mark'));
   day(10).click();
   find('#log').click();
-  assert(!find('#period').checked && details.every(value => find(`[value="${value}"]`).checked), 'unmark preserves all details');
-  await closeEntry();
+  assert(!find('#period').checked, 'unmark removes the period');
+  await verifyFeelings(details, 'Moderate pain');
   day(31).click();
   find('#log').click();
-  const yearEnd = ['Low', 'Anxious', 'None', 'Nausea'];
-  for (const value of yearEnd) find(`[value="${value}"]`).click();
-  await confirmWrite(find('[type=submit]'));
+  const yearEnd = ['Sad', 'Anxious', 'Nausea'];
+  await logFeelings(yearEnd, 1);
   pointer('pointerdown', 31);
   await hold();
   // Cross the trailing Wednesday blank, the gap and the leading Tuesday blank.
@@ -105,9 +118,8 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
   assert(dates('.period') === '12,31,32', 'confirmed across years');
   day(31).click();
   find('#log').click();
-  assert(find('#period').checked && yearEnd.every(value => find(`[value="${value}"]`).checked),
-    'cross-year paint preserves two moods, explicit No pain and symptoms');
-  await closeEntry();
+  assert(find('#period').checked, 'cross-year paint marks the period');
+  await verifyFeelings(yearEnd, 'No pain');
   // From Jan 19, hold at the top edge until Dec 15 scrolls under the pointer.
   find('#next').click();
   assert(month() === 'January 2025', 'January at top');

@@ -93,17 +93,20 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
   find('#period').click();
   find('#firstDay').click();
   find('[value=Morning]').click();
+  find('#logFeelings').click();
   find('[value=Nausea]').click();
+  const apply = find('#applyFeelings');
+  apply.focus();
   win.dispatchEvent(new Event('pagehide'));
-  assert(cover.matches(':modal') && find('#entry').open, 'cover over draft');
+  assert(cover.matches(':modal') && find('#entry:modal') && find('#feelings:modal'), 'cover over both drafts');
   find('#reveal').click();
   win.dispatchEvent(new Event('pagehide'));
   assert(cover.open && !cover.classList.contains('opening') && !cover.getAnimations().length, 'hide interrupts reveal');
   await enter();
-  assert(find('#entry').open && find('[value=Morning]').checked && find('[value=Nausea]').checked, 'draft preserved');
-  const save = find('[type=submit]');
-  find('#period').focus();
-  save.focus();
+  assert(win.document.activeElement === apply && find('[value=Morning]').checked && find('[value=Nausea]').checked,
+    'reveal restores focus to the top sheet and preserves both drafts');
+  find('#painLevel').focus();
+  apply.focus();
   assert(!cover.open, 'focus inside the sheet keeps it visible');
   // Simulate each signal alone: an iPhone may not deliver the matching hide.
   for (const type of ['focus', 'visibilitychange', 'pageshow', 'blur']) {
@@ -113,17 +116,27 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
   }
   // Advance wall time without running timers, as if the page were suspended.
   now += 299000;
-  find('[value=Irritable]').click();
+  find('[value=Sad]').click();
   now += 299000;
   find('[value=Anxious]').click();
   assert(!cover.open && find('[value=Anxious]').checked, 'interaction renews five minutes');
+  now += 300000;
+  apply.click();
+  assert(cover.matches(':modal') && find('#feelings:modal'), 'expired click cannot apply feelings');
+  await enter(pressEnter);
+  pressEnter(true);
+  assert(find('#feelings:modal') && ['Morning', 'Sad', 'Anxious', 'Nausea'].every(v => find(`[value=${v}]`).checked),
+    'idle preserves both drafts and held Enter cannot apply feelings');
+  apply.click();
+  await waitFor(() => !find('#feelings').open, 'Done returns to the draft');
+  const save = find('#logForm [type=submit]');
+  save.focus();
   now += 300000;
   save.click();
   assert(cover.matches(':modal') && find('#entry').open, 'expired click cannot save');
   await enter(pressEnter);
   pressEnter(true);
-  assert(find('#entry').open && ['Morning', 'Irritable', 'Anxious', 'Nausea'].every(v => find(`[value=${v}]`).checked),
-    'idle preserves draft and held Enter cannot save');
+  assert(find('#entry').open && localStorage.getItem('loom.check-ins') === null, 'held Enter cannot save');
   await confirmWrite(save);
   find('#log').click();
   find('#delete').focus();

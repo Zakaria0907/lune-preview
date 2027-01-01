@@ -1,9 +1,40 @@
 runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
   await enter();
-  const save = '[type=submit]';
+  const save = '#logForm [type=submit]';
   const visible = selector => find(selector).getClientRects().length > 0;
   const title = () => find('#logTitle').textContent;
   const options = name => Array.from(win.document.querySelectorAll(`[name=${name}]`), input => input.value).join();
+  const pain = () => find('#painLevel').getAttribute('aria-valuetext');
+  const snapshot = () => localStorage.getItem('loom.check-ins');
+
+  function openFeelings(action = 'Done') {
+    assert(visible('#logFeelings'), 'daily editor offers feelings');
+    click('#logFeelings');
+    assert(find('#entry:modal') && find('#feelings:modal') && find('#feelingsDate').textContent === find('#logDate').textContent &&
+      find('#applyFeelings').textContent === action, `feelings sheet for the same day offers ${action}`);
+  }
+
+  function setPain(level) {
+    const slider = find('#painLevel');
+    slider.value = level;
+    slider.dispatchEvent(new win.Event('input', { bubbles: true }));
+  }
+
+  async function done() {
+    const before = snapshot();
+    click('#applyFeelings');
+    await waitFor(() => !find('#feelings').open, 'Done closes the feelings sheet');
+    assert(find('#entry:modal') && snapshot() === before, 'Done updates only the daily draft');
+  }
+
+  async function cancelFeelings(method = 'Cancel') {
+    if (method === 'Escape') {
+      find('#painLevel').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    } else click(method === 'backdrop' ? '#feelings' : '#cancelFeelings');
+    await waitFor(() => !find('#feelings').open, method + ' closes the subdraft');
+    assert(find('#entry:modal'), 'cancel keeps daily editor open');
+  }
+
   // Change the local clock and timezone independently, including on existing instants.
   let now = '2026-04-01T03:59:40Z', offset = -4;
   const clock = win.Date = class extends Date {
@@ -44,6 +75,7 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     const dot = win.getComputedStyle(boundary, '::after');
     assert(dot.position === 'static' && parseFloat(dot.height) > 0, 'today dot reserves space below the stacked date');
     selectToday();
+    assert(!visible('#logFeelings'), 'no feelings card on the calendar');
     click('#log');
     await Promise.all(find('#entry').getAnimations().map(a => a.finished));
     click('#entry .close');
@@ -61,16 +93,22 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     click('#yes');
     await Promise.all(start.getAnimations().map(a => a.finished));
     const expanded = entry.offsetHeight;
-    assert(title() === question && !start.inert && time.inert && visible('#back') && !visible('#logFeelings') &&
+    assert(title() === question && !start.inert && time.inert && visible('#back') && visible('#logFeelings') &&
       find('#startTitle:focus')?.textContent === 'Is this the first day of your period?' &&
       find('#yes:disabled[aria-pressed=true]') && find('#no:disabled'), 'ask about first day below the locked answer');
     assert(entry.offsetTop === top && expanded > initial, 'first day grows the card down');
     click('#startYes');
     await Promise.all(time.getAnimations().map(a => a.finished));
-    assert(title() === question && !start.inert && !time.inert && visible('#skip') && visible('#quickTimes button') &&
+    assert(title() === question && !start.inert && !time.inert && visible('#logFeelings') && visible('#skip') && visible('#quickTimes button') &&
       find('#timeTitle:focus')?.textContent === 'When did you first notice your period?' &&
       find('#startYes:disabled[aria-pressed=true]') && find('#startNo:disabled'), 'ask about time below the locked answers');
     assert(entry.offsetTop === top && entry.offsetHeight > expanded, 'time grows the card down again');
+    const sheet = find('#logForm > .sheet');
+    const card = find('#logFeelings');
+    const pinned = card.getBoundingClientRect().top;
+    sheet.scrollTop = sheet.scrollHeight;
+    assert(card.getBoundingClientRect().top === pinned && card.getBoundingClientRect().bottom <= win.innerHeight &&
+      pinned >= sheet.getBoundingClientRect().bottom - 1, 'feelings card stays below the scrolling questions');
     const locks = win.navigator.locks, request = locks.request;
     let attempts = 0;
     locks.request = async () => {
@@ -107,7 +145,7 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     click('.day[aria-label*="March 31, 2026"]');
     click('#log');
     assert(visible('#period') && find('#logDate').textContent === 'Tuesday, March 31, 2026', 'past day opens full editor');
-    assert(!find('input:checked') && find(save).disabled, 'no default time or empty save');
+    assert(!find('#logForm input:checked') && find(save).disabled, 'no default time or empty save');
     find('#logForm').requestSubmit();
     assert(find('#entry').open, 'empty submit blocked');
     assert(!find('#when') && find('#firstDayOption').hidden && find('#noticed').hidden, 'no daily time question');
@@ -169,7 +207,9 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     click('#firstDay');
     click('[value=Evening]');
     click('#period');
-    click('[value=None]');
+    openFeelings();
+    setPain(1);
+    await done();
     await confirmWrite(find(save));
     const summary = find('#summary');
     assert(summary.textContent === 'No pain', 'explicit no pain');
@@ -183,47 +223,93 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     assert(summary.textContent === 'No pain' && summary.childElementCount === 1, 'rapid return keeps the restored summary');
     click('#log');
     assert(!find('#period').checked && !find('#firstDay').checked && !find('[name=noticed]:checked'), 'unmark clears start');
-    click('[value=None]');
-    assert(find(save).disabled, 'clearing final independent choice cannot save');
+    openFeelings();
+    assert(pain() === 'No pain', 'explicit level one reopens');
+    click('#clearPain');
+    await done();
+    const before = snapshot();
+    click(save);
+    assert(find(save).textContent === 'Confirm removal' && snapshot() === before, 'emptying a check-in needs confirmation');
+    const repeat = new win.KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+    assert(!find(save).dispatchEvent(repeat), 'held Enter cannot confirm removal');
+    await confirmWrite(find(save));
+    assert(find('#dateInfo').textContent === 'No entry' && !JSON.parse(snapshot()).rows.length, 'confirmation removes the row');
+    click('#log');
+    openFeelings();
+    const moods = ['Happy', 'Calm', 'Sad', 'Angry', 'Anxious'];
+    const symptoms = ['Fatigue', 'Nausea', 'Headache', 'Cramps', 'Dizziness'];
+    assert(options('mood') === moods.join() && options('symptom') === symptoms.join(), 'only current choices for new entries');
+    assert(find('#painLevel[type=range][min="1"][max="5"]') && pain() === 'Not set', 'no default pain');
+    click('[value=Nausea]');
+    await done();
+    assert(!find(save).disabled, 'symptom alone is enough');
+    for (const method of ['Cancel', 'Escape', 'backdrop']) {
+      openFeelings();
+      assert(find('[value=Nausea]').checked && pain() === 'Not set', 'last applied draft survives dismissal');
+      click('[value=Nausea]');
+      setPain(3);
+      await cancelFeelings(method);
+    }
+    openFeelings();
+    assert(find('[value=Nausea]').checked && pain() === 'Not set', 'backdrop discards changes');
+    click('[value=Nausea]');
+    await done();
+    assert(find(save).disabled, 'tap again clears the last symptom');
+    openFeelings();
+    click('[value=Nausea]');
+    await done();
+    await confirmWrite(find(save));
+    assert(summary.textContent === 'Nausea' && JSON.parse(snapshot()).rows[0][1].pain === null, 'no inferred mood or pain');
+    const choices = [...moods, ...symptoms];
+    for (const [index, label] of ['No pain', 'Mild pain', 'Moderate pain', 'Strong pain', 'Severe pain'].entries()) {
+      click('#log');
+      assert(!find('#period').checked, 'feelings-only edit');
+      openFeelings();
+      assert(find('[value=Nausea]').checked && (index ? find('#painLevel').valueAsNumber === index : pain() === 'Not set'),
+        'previous answers reopened before ' + label);
+      setPain(index + 1);
+      assert(pain() === label, 'slider announces ' + label);
+      if (index === 4) for (const id of choices) {
+        if (id !== 'Nausea') click(`[value=${id}]`);
+      }
+      await done();
+      await confirmWrite(find(save));
+      const record = JSON.parse(snapshot());
+      assert(record.version === 5 && record.rows[0][1].pain === index + 1 && summary.textContent.includes(label),
+        'saved and displayed ' + label);
+    }
+    assert(choices.every(label => summary.textContent.includes(label)), 'summary includes every saved chip');
+    const pill = summary.firstElementChild;
+    if (pill.scrollHeight > pill.clientHeight) {
+      const style = win.getComputedStyle(pill);
+      assert(['auto', 'scroll'].includes(style.overflowY) && style.pointerEvents !== 'none', 'long summary allows scrolling');
+      pill.scrollTop = pill.scrollHeight;
+      assert(pill.scrollTop + pill.clientHeight >= pill.scrollHeight - 1, 'even the last summary line is reachable');
+    }
+    const viewBottom = find('.calendar-view').getBoundingClientRect().bottom;
+    assert(find('#log').getBoundingClientRect().bottom + 6 <= viewBottom && find('#summary').getBoundingClientRect().top >= viewBottom,
+      'compact view leaves room for the 3px keyboard outline and its 3px offset above the summary');
+    click('.day[aria-label*="April 1, 2026"]');
+    click('#log');
+    openFeelings();
+    assert(!find('#feelings input:checked') && pain() === 'Not set', 'next date starts empty');
+    click('[value=Calm]');
+    await done();
+    await confirmWrite(find(save));
+    click('.day[aria-label*="March 31, 2026"]');
+    click('#log');
+    openFeelings();
+    assert(choices.every(id => find(`[value=${id}]:checked`)) && pain() === 'Severe pain', 'all eleven answers reopen');
+    for (const id of choices) click(`[value=${id}]`);
+    setPain(2);
+    await done();
+    await confirmWrite(find(save));
+    assert(summary.textContent === 'Mild pain', 'all chips can be deselected independently of pain');
+    click('#log');
     click('#delete');
     assert(find('#entry').open, 'delete requires confirmation');
     await confirmWrite(find('#delete'));
     assert(find('#dateInfo').textContent === 'No entry', 'confirmed deletion');
-    click('#log');
-    assert(options('mood') === 'Irritable,Anxious,Low' && options('pain') === 'None,Moderate,Severe' &&
-      options('symptom') === 'Nausea,Bloating,Fatigue',
-      'only current choices offered for new entries');
-    const painCells = Array.from(win.document.querySelectorAll('[name=pain]+span'), cell => cell.getBoundingClientRect());
-    assert(painCells.every(cell => cell.top === painCells[0].top && Math.abs(cell.width - painCells[0].width) < 1 &&
-      Math.abs(cell.height - find('[name=mood]+span').getBoundingClientRect().height) < 1), 'three equal pain choices in one row');
-    click('[value=Nausea]');
-    assert(!find(save).disabled, 'symptom alone is enough');
-    click('[value=Nausea]');
-    assert(find(save).disabled, 'tap again clears the last symptom');
-    click('[value=Nausea]');
-    await confirmWrite(find(save));
-    assert(find('#summary').textContent === 'Nausea', 'no inferred mood or pain');
-    click('#log');
-    assert(find('[value=Nausea]').checked && !find('[name=pain]:checked') && !find('#period').checked, 'symptom-only edit');
-    click('[value=Low]');
-    click('[value=Anxious]');
-    assert(find('[value=Irritable]').disabled, 'two moods at most');
-    click('[value=Low]');
-    click('[value=Irritable]');
-    click('[value=None]');
-    click('[value=Severe]');
-    assert(!find('[value=None]').checked, 'severity replaces No pain');
-    click('[value=Severe]');
-    assert(!find('[name=pain]:checked'), 'tap again leaves pain unanswered');
-    click('[value=Moderate]');
-    click('[value=Bloating]');
-    click('[value=Fatigue]');
-    await confirmWrite(find(save));
-    const maximum = ['Irritable', 'Anxious', 'Moderate pain', 'Nausea', 'Bloating', 'Fatigue'];
-    assert(maximum.every(label => find('#summary').textContent.includes(label)), 'summary includes every saved answer');
-    const viewBottom = find('.calendar-view').getBoundingClientRect().bottom;
-    assert(find('#log').getBoundingClientRect().bottom + 6 <= viewBottom && find('#summary').getBoundingClientRect().top >= viewBottom,
-      'compact view leaves room for the 3px keyboard outline and its 3px offset above the summary');
     // March's final row is at the top after editing March 31.
     click('#next');
     click('#prev');
@@ -235,32 +321,49 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
 
   async function checkTodayAnswers() {
     // Start each route on a fresh today, then reopen the saved day in the full editor.
-    for (const [day, answer] of [[2, '#startNo'], [3, '#skip'], [4, '#quickTimes button[data-time=Morning]']]) {
+    for (const [day, answer, feeling] of [
+      [2, '#startNo', 'Happy'], [3, '#skip', ''], [4, '#quickTimes button[data-time=Morning]', 'Cramps']
+    ]) {
       now = `2026-04-0${day}T12:00:00Z`;
       selectToday();
       click('#log');
       click('#yes');
       if (answer !== '#startNo') click('#startYes');
+      if (feeling) {
+        openFeelings();
+        click(`[value=${feeling}]`);
+        await done();
+      }
       await finish(answer);
+      assert(find('#summary').textContent === feeling, 'saved feelings for ' + answer);
       click('#log');
       assert(visible('#period') && find('#period').checked && find('#firstDay').checked === (answer !== '#startNo') &&
         find('[name=noticed]:checked')?.value === (day === 4 ? 'Morning' : undefined), 'saved period details for ' + answer);
+      openFeelings();
+      assert(pain() === 'Not set' && (find('#feelings input:checked')?.value || '') === feeling,
+        'period and optional feelings saved independently for ' + answer);
+      await cancelFeelings();
       await closeEntry();
     }
     now = '2026-04-05T12:00:00Z';
     selectToday();
     click('#log');
-    click('#logFeelings');
-    assert(visible('#feelings') && !find('#period').getClientRects().length && find(save).disabled, 'feelings only');
+    openFeelings('Save');
+    assert(!visible('#period') && find('#applyFeelings').disabled, 'empty feelings-only save blocked');
     click('[value=Fatigue]');
-    await confirmWrite(find(save));
+    await confirmWrite(find('#applyFeelings'));
+    await waitFor(() => !find('#entry').open, 'feelings save closes both dialogs');
     click('#log');
-    assert(visible('#period') && !find('#period').checked && find('[value=Fatigue]').checked, 'feelings save without bleeding');
+    assert(visible('#period') && !find('#period').checked, 'feelings save without bleeding');
+    openFeelings();
+    assert(find('[value=Fatigue]').checked && pain() === 'Not set', 'symptom saved without pain');
+    await cancelFeelings();
     await closeEntry();
   }
 
   async function checkRollAndSelection() {
     click('.day[aria-label*="April 1, 2026"]');
+    assert(find('#summary').textContent === 'Calm', 'editing and deleting March 31 leaves April 1 intact');
     const pill = find('#today');
     assert(pill.inert, 'choosing another day does not reveal Today while the dot is visible');
     async function rollToMay() {
@@ -310,15 +413,16 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     selectToday();
     assert(find('#dateInfo').textContent === 'No entry' && !find('[aria-current]').classList.contains('future'), 'Paris to London');
     click('#log');
-    click('#logFeelings');
+    openFeelings('Save');
     click('[value=Nausea]');
-    assert(!find(save).disabled, 'valid draft before clock rollback');
+    assert(!find('#applyFeelings').disabled, 'valid draft before clock rollback');
     now = '2026-05-09T20:00:00Z';
     win.dispatchEvent(new Event('pageshow'));
     await enter();
-    assert(find(save).disabled, 'future form blocked');
-    find('#logForm').requestSubmit();
-    assert(find('#entry').open, 'future submit blocked');
+    assert(find('#applyFeelings').disabled, 'future form blocked');
+    find('#feelingsForm').requestSubmit();
+    assert(find('#feelings:modal'), 'future submit blocked');
+    await cancelFeelings();
     await closeEntry();
     selectToday();
     assert(find('#dateInfo').textContent === 'Period', 'stored day stable across clock changes');
@@ -364,7 +468,9 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     click('#log');
     assert(visible('#period') && !find('#clearOption').hidden && !find('#period').checked, 'manual decision after the day passes');
     await Promise.all(find('#entry').getAnimations().map(a => a.finished));
-    click('[value=None]');
+    openFeelings();
+    setPain(1);
+    await done();
     grant = null;
     click(save);
     assert(grant, 'save waiting for a lock before dismissal');
@@ -382,9 +488,12 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     }
     assert(localStorage.getItem('loom.check-ins') === before, 'closing cancels the queued save');
     click('#log');
-    assert(find('#entry:modal') && !find('[name=pain]:checked'), 'reopen without the discarded answer');
+    assert(find('#entry:modal'), 'reopen editor');
     await waitFor(() => win.getComputedStyle(find('#entry')).opacity === '1', 'reopened editor becomes visible');
-    click('[value=None]');
+    openFeelings();
+    assert(pain() === 'Not set', 'reopen without the discarded answer');
+    setPain(1);
+    await done();
     click(save);
     grant();
     win.dispatchEvent(new Event('pagehide'));
@@ -413,7 +522,7 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
 
   async function checkHistoricalAnswers() {
     // A v1 record can predate today's checkbox order. Changing time alone must not rewrite answers.
-    const v1 = '{"version":1,"rows":[[20453,{"period":true}],[20454,{"when":"Evening","period":false,"mood":["Calm","Low"],"pain":"Mild"}]]}';
+    const v1 = '{"version":1,"rows":[[20453,{"period":true}],[20454,{"when":"Evening","period":false,"mood":["Low","Calm"],"pain":"Mild"}]]}';
     localStorage.setItem('loom.check-ins', v1);
     await reopen('historical');
     now = '2026-01-01T12:00:00Z';
@@ -425,22 +534,27 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
       find('#noticed').hidden, 'previous time stays separate');
     click('#when [value=Morning]');
     assert(localStorage.getItem('loom.check-ins') === v1, 'no writes on open or draft');
-    assert(new win.FormData(find('#logForm')).getAll('mood').join() === 'Low,Calm', 'form order differs');
+    openFeelings();
+    assert(new win.FormData(find('#feelingsForm')).getAll('mood').join() === 'Calm,Low', 'form order differs');
+    await done();
     await confirmWrite(find(save));
-    const edited = JSON.parse(localStorage.getItem('loom.check-ins')).rows[1][1];
-    assert(edited.when === 'Morning' && edited.mood.join() === 'Calm,Low' && edited.pain === 'Mild', 'time edit preserves prior answers');
+    const edited = JSON.parse(snapshot()).rows[1][1];
+    assert(edited.when === 'Morning' && edited.mood.join() === 'Low,Calm' && edited.pain === 2, 'time edit preserves prior answers');
     click('#log');
-    assert(find('[value=Mild]').checked, 'saved Mild still visible');
-    click('[value=Mild]');
-    assert(!find('[name=pain]:checked'), 'historical Mild can be cleared');
-    assert(find('[value=Calm]').checked && !find('[value=Happy]') && find('[value=Irritable]').disabled,
-      'only saved legacy moods appear, and count toward the limit');
-    click('[value=Calm]');
-    click('[value=Irritable]');
+    openFeelings();
+    assert(pain() === 'Mild pain', 'saved Mild still visible');
+    click('#clearPain');
+    assert(pain() === 'Not set', 'historical Mild can be cleared');
+    assert(find('[value=Calm]').checked && find('[value=Low]').checked && !find('[value=Irritable]'), 'only saved legacy moods appear');
+    click('[value=Low]');
+    click('[value=Happy]');
+    await done();
     await confirmWrite(find(save));
     click('#log');
-    assert(!find('[value=Calm]') && find('[value=Irritable]').checked && find('[value=Low]').checked, 'intentional replacement only');
-    assert(options('pain') === 'None,Moderate,Severe' && !find('[name=pain]:checked'), 'cleared Mild stays retired');
+    openFeelings();
+    assert(!find('[value=Low]') && find('[value=Happy]').checked && find('[value=Calm]').checked, 'intentional replacement only');
+    assert(pain() === 'Not set', 'cleared Mild stays cleared');
+    await done();
     click('#period');
     click('#firstDay');
     click('#noticed [value=Night]');
@@ -457,13 +571,15 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     await closeEntry();
     click('[data-day="20452"]');
     click('#log');
-    for (const name of ['mood', 'pain', 'symptom']) {
-      const [only, ...others] = win.document.querySelectorAll(`#choices [name=${name}]`);
+    for (const name of ['mood', 'symptom']) {
+      openFeelings();
+      const [only, ...others] = win.document.querySelectorAll(`#feelings [name=${name}]`);
       for (const input of others) input.remove();
       only.click();
-      assert(!find(save).disabled, `single ${name} option can be selected`);
+      assert(only.checked, `single ${name} can be selected`);
       only.click();
-      assert(find(save).disabled, `single ${name} option can be cleared`);
+      await done();
+      assert(find(save).disabled, `single ${name} can be cleared`);
     }
   }
 });
