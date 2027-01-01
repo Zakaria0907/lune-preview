@@ -456,13 +456,14 @@ function thankYou(message){
 }
 $("quickTimes").innerHTML=entries.noticeTimes.map(value=>
   `<button type="button" data-time="${value}">${noticeLabels[value]}</button>`).join("");
-// A double tap in the same spot must not answer the next question as well.
+// Each tap in a burst must wait for a fresh press, including after a cover reveal.
 logForm.addEventListener("click",e=>{
   if(!logForm.dataset.step || !e.detail) return;
   if(lastTap && e.timeStamp-lastTap.timeStamp<350 &&
     Math.hypot(e.clientX-lastTap.clientX,e.clientY-lastTap.clientY)<36){
     e.preventDefault();
     e.stopImmediatePropagation();
+    lastTap=e;
   }else lastTap=asking()?e:null;
 },true);
 $("quick").onclick=e=>{
@@ -693,7 +694,10 @@ $("reveal").onpointerdown=()=>{coverPress=true};
 $("reveal").onclick=e=>{
   if(reveal || !cover.open || (e.detail && !coverPress)) return;
   renewIdle();
-  if(matchMedia("(prefers-reduced-motion: reduce)").matches){cover.close();return}
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches){
+    lastTap=e.detail?e:null;
+    cover.close();return;
+  }
   const box=cover.getBoundingClientRect();
   cover.style.setProperty("--x",`${e.detail?e.clientX-box.left:box.width/2}px`);
   cover.style.setProperty("--y",`${e.detail?e.clientY-box.top:box.height/2}px`);
