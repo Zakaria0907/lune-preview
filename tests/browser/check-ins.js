@@ -116,7 +116,9 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
       throw new DOMException('Blocked', 'SecurityError');
     };
     click('#skip');
+    assert(find('#skip[aria-busy=true]'), 'Skip is busy while requesting the lock');
     await new Promise(requestAnimationFrame);
+    assert(!find('#skip[aria-busy]'), 'failed save clears Skip busy state');
     click('#no');
     click('#startNo');
     assert(find('#entry [data-warning]') && !find('#quick .answers button:enabled') && find('#skip:enabled') &&
@@ -459,8 +461,10 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     let grant;
     win.navigator.locks.request = (name, options, callback) => new Promise(resolve => { grant = () => resolve(callback({ name })) });
     click('#mark');
+    assert(find('#mark:enabled[aria-busy=true]'), 'Mark is busy while waiting for a lock');
     now = '2026-05-11T00:01:00Z';
     grant();
+    assert(!find('#mark[aria-busy]'), 'midnight interrupts the pending mark');
     assert(!find('#mark').hidden && find('.day[aria-label*="May 8, 2026"][aria-pressed=true]') &&
       find('.demo[data-warning]') && localStorage.getItem('loom.check-ins') === before,
       'midnight while waiting to save keeps the selection and shows a warning');
@@ -475,8 +479,9 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     await done();
     grant = null;
     click(save);
-    assert(grant, 'save waiting for a lock before dismissal');
+    assert(grant && visible(save) && find(save + ':enabled[aria-busy=true]'), 'Save is busy while waiting for a lock');
     click('#entry .close');
+    assert(!find(save + '[aria-busy]'), 'dismissal clears Save busy state before the lock arrives');
     grant(); // The queued write must already be canceled, even mid-exit.
     grant = null;
     if (win.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -496,8 +501,19 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     assert(pain() === 'Not set', 'reopen without the discarded answer');
     setPain(1);
     await done();
+    find('#logForm').requestSubmit();
+    assert(find(save + '[aria-busy=true]'), 'submit without a submitter marks Save busy');
+    const interrupted = grant;
+    click('#period');
+    assert(!find(save + '[aria-busy]'), 'changing the draft interrupts Save');
+    click('#period');
     click(save);
+    interrupted();
+    await new Promise(requestAnimationFrame);
+    assert(find(save + '[aria-busy=true]') && localStorage.getItem('loom.check-ins') === before,
+      'late lock cannot publish or clear the replacement save');
     grant();
+    assert(!find(save + '[aria-busy]'), 'publication clears Save before the lock settles');
     win.dispatchEvent(new Event('pagehide'));
     assert(!find('#entry').open && !find('.demo[data-warning]'), 'switch immediately after write cannot undo success');
     await enter();

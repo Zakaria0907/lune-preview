@@ -93,7 +93,7 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
     if (standalone()) {
       const draft = { ...readDraft(), ...answers };
       if (formDay === records.today && records.entries.canSave(formDay, draft)) {
-        writes.persist(writer => writer.save(formDay, draft));
+        writes.persist(writer => writer.save(formDay, draft), byId("applyFeelings"));
       }
     } else {
       // Done edits the existing draft, including a partially answered Yes flow.
@@ -248,7 +248,7 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
       if (button.dataset.time) draft.noticed = button.dataset.time;
       else if (button.id !== "skip") return;
     } else if (button.id !== "startNo") return;
-    writes.persist(writer => writer.save(formDay, draft));
+    writes.persist(writer => writer.save(formDay, draft), button);
   };
 
   form.onchange = event => {
@@ -276,14 +276,16 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
     if (sheet.open || form.dataset.step || saveButton.disabled || writes.pending) return;
     const draft = readDraft();
     if (removingFeelingsOnly(draft)) {
-      if (confirmingRemoval) return writes.persist(writer => writer.remove(formDay));
+      if (confirmingRemoval) return writes.persist(writer => writer.remove(formDay), saveButton);
       resetDelete();
       confirmingRemoval = true;
       saveButton.textContent = "Confirm removal";
       return;
     }
     const clear = clearPotential.checked;
-    if (records.entries.canSave(formDay, draft, clear)) writes.persist(writer => writer.save(formDay, draft, clear));
+    if (records.entries.canSave(formDay, draft, clear)) {
+      writes.persist(writer => writer.save(formDay, draft, clear), event.submitter ?? saveButton);
+    }
   };
 
   deleteButton.onclick = () => {
@@ -294,7 +296,7 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
       deleteButton.textContent = "Confirm delete";
       return;
     }
-    writes.persist(writer => writer.remove(formDay));
+    writes.persist(writer => writer.remove(formDay), deleteButton);
   };
 
   function finish(issue) {

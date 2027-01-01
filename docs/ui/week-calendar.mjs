@@ -341,7 +341,7 @@ export function createCalendar(records, writes) {
   mark.onclick = () => {
     if (!pickedDays?.size || gesture.dragging) return;
     const dates = [...pickedDays];
-    writes.persist(writer => writer.toggle(dates));
+    writes.persist(writer => writer.toggle(dates), mark);
   };
 
   function escape() {
