@@ -2,9 +2,10 @@
 
 // Keep the public entry valid as a classic deferred script, including in a cached page.
 (async function startCalendar() {
-  const [dates, { createEditor }, text] = await Promise.all([
+  const [dates, { createEditor }, { createCover }, text] = await Promise.all([
     import("./ui/dates.mjs?v=2841524e4e40"),
     import("./ui/editor.mjs?v=00d39a8ce8fd"),
+    import("./ui/cover.mjs?v=45ee5f65c467"),
     import("./ui/check-in-labels.mjs?v=f77fddbc9f60")
   ]);
   const { localDay, monthStart, weekday, yearOf, formatDay, fullDate } = dates;
@@ -57,7 +58,7 @@
     const editing = editor.open;
     const result = await diary.commit(change, () => {
       if (pending !== change) return false;
-      if (Date.now() >= deadline) conceal();
+      if (cover.expired()) cover.conceal();
       syncDate();
       if (cover.open || editor.open !== editing) pending = null;
       return pending === change && (!editing || editor.dateAllowsSave);
@@ -452,111 +453,23 @@
   small.addEventListener("change",updateDetails);
   mid.addEventListener("change",updateDetails);
 
-  // Stack above any open sheet without closing it or discarding its draft.
-  const cover=$("cover");
-  const idleMs=5*60*1000;
-  let reveal, idleTimer, deadline, coverPress, coverEnter;
-  function renewIdle(){
-    deadline=Date.now()+idleMs;
-    clearTimeout(idleTimer);
-    idleTimer=setTimeout(conceal,idleMs);
-  }
-  function resetReveal(){
-    cover.classList.remove("opening");
-    cover.style.removeProperty("--x");
-    cover.style.removeProperty("--y");
-    reveal?.forEach(animation=>animation.cancel());
-    reveal=null;
-  }
-  function conceal(){
-    interrupt();
-    clearTimeout(idleTimer);
-    coverPress=false;
-    coverEnter=true;
-    cancelGesture();
-    $("reveal").classList.remove("keyboard");
-    resetReveal();
-    if(!cover.open) cover.showModal();
-    if(roll) showDay(today);
-  }
-  // Either half of a switch may be missing. Don't capture focus changes inside sheets.
-  function onSwitch(){
-    conceal();
-    syncDate();
-  }
-  document.addEventListener("visibilitychange",onSwitch);
-  for(const event of ["blur","focus","pagehide","pageshow"]) window.addEventListener(event,onSwitch);
-
-  // A suspended timer can run after the first input. Never let that input act below the cover.
-  function activity(e){
-    if(e.type==="pointermove" && !e.buttons) return;
-    if(roll && ["pointerdown","touchstart","wheel","keydown","click"].includes(e.type)) stopRoll();
-    if(!cover.open){
-      if(Date.now()>=deadline) conceal();
-      else renewIdle();
-    }
-    if(cover.open && !cover.contains(e.target)){
-      // Document touchstart and wheel listeners are passive by default.
-      if(e.cancelable && e.type!=="touchstart" && e.type!=="wheel") e.preventDefault();
-      e.stopImmediatePropagation();
-    }
-  }
-  for(const event of ["pointerdown","pointermove","pointerup","touchstart","touchend","wheel","keydown","click","submit"])
-    document.addEventListener(event,activity,true);
-  for(const event of ["pointerdown","keydown","click"]) document.addEventListener(event,syncDate,true);
-  // Enter can keep repeating after the dialog restores focus to a form button.
-  document.addEventListener("keydown",e=>{
-    if(e.key!=="Enter") return;
-    if(!e.repeat) coverEnter=cover.open;
-    else if(cover.open || coverEnter || editor.inQuickFlow) e.preventDefault();
+  const cover = createCover({
+    calendar: {
+      cancelGesture,
+      stopRoll() { if (roll) stopRoll(); },
+      resetRoll() { if (roll) showDay(today); }
+    },
+    editor, interrupt, syncDate
   });
-  cover.onkeydown=e=>{if(e.key==="Tab") $("reveal").classList.add("keyboard")};
-  cover.oncancel=e=>e.preventDefault();
-  $("reveal").onpointerdown=()=>{coverPress=true};
-  $("reveal").onclick=e=>{
-    if(reveal || !cover.open || (e.detail && !coverPress)) return;
-    renewIdle();
-    if(matchMedia("(prefers-reduced-motion: reduce)").matches){
-      editor.rememberTap(e);
-      cover.close();return;
-    }
-    const box=cover.getBoundingClientRect();
-    cover.style.setProperty("--x",`${e.detail?e.clientX-box.left:box.width/2}px`);
-    cover.style.setProperty("--y",`${e.detail?e.clientY-box.top:box.height/2}px`);
-    cover.classList.add("opening");
-    // The trailing edge of the feather must pass even the farthest corner.
-    reveal=[cover.animate({"--radius":["0%","108%"]},{duration:450,easing:"ease-out",fill:"both"})];
-    // Return to an existing sheet in place. Otherwise show just the ribbon first.
-    if(!editor.open && !$("about").open){
-      for(const [selector,x,y,delay] of [
-        [".branding",0,-14,450],
-        [".toolbar, #calendar",-18,0,525],
-        [".details",16,0,600],
-        ["#log, #mark",-6,14,675],
-        ["#selectDays",6,14,720],
-        ["#summary",-10,0,770],
-        [".demo",0,10,770]
-      ]){
-        for(const block of document.querySelectorAll(selector)){
-          // Let the resting style supply the endpoint, including disabled opacity.
-          reveal.push(block.animate([{opacity:0,transform:`translate(${x}px,${y}px)`},{}],
-            {delay,duration:240,easing:"ease-out",fill:"backwards"}));
-        }
-      }
-    }
-    reveal.at(-1).onfinish=e=>{
-      if(e.target!==reveal?.at(-1)) return;
-      if(Date.now()>=deadline){conceal();return}
-      cover.close();
-      resetReveal();
-    };
-  };
+  // Privacy intercepts expired actions before the calendar can reinterpret them.
+  for (const event of ["pointerdown", "keydown", "click"]) document.addEventListener(event, syncDate, true);
+
   // Wait for CSS to size the wheel on cold WebKit loads. A slow native import
   // can also finish after the page's load event has already fired.
   function launch() {
     document.body.hidden=false;
     showDay(today);
-    conceal();
+    cover.conceal();
     new ResizeObserver(()=>{
       const height=wheel.getBoundingClientRect().height;
       if(height && row!==height/5){
