@@ -1,11 +1,11 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>Calendar and check-in test</title>
-<link rel="icon" href="../docs/loom-ribbon.png">
-<!-- Serve the repository root locally and open /tests/check-ins.html. -->
+<link rel="icon" href="../../docs/loom-ribbon.png">
+<!-- Serve the repository root locally and open /tests/browser/check-ins.html. -->
 <output>Running…</output>
-<iframe src="../docs/" width="320" height="568" title="Calendar under test"></iframe>
-<script src="storage.js"></script>
+<iframe src="../../docs/" width="320" height="568" title="Calendar under test"></iframe>
+<script src="fixture.js"></script>
 <script>
 const result=document.querySelector('output');
 window.onload=async()=>{
@@ -278,7 +278,7 @@ window.onload=async()=>{
   assert(find('#dateInfo').textContent==='Period','stored day stable across clock changes');
   await new Promise(resolve=>{
     frame.onload=()=>requestAnimationFrame(resolve); // Let pageshow re-cover first.
-    frame.src='../docs/?v=next';
+    frame.src='../../docs/?v=next';
   });
   win.Date=clock;
   await enter();
@@ -331,7 +331,7 @@ window.onload=async()=>{
   localStorage.setItem('loom.check-ins',v1);
   await new Promise(resolve=>{
     frame.onload=()=>requestAnimationFrame(resolve);
-    frame.src='../docs/?v=historical';
+    frame.src='../../docs/?v=historical';
   });
   now='2026-01-01T12:00:00Z';win.Date=clock;
   await enter();click('#today');click('#log');

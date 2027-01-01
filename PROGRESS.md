@@ -204,3 +204,9 @@
 
 - On a blank today, keep each Yes highlighted and the corresponding No muted. Lock both until Back, including after a failed save. Reveal the next question and then the existing times below without moving the top. Keep 32px faces inside 44px buttons, allow compact scrolling and honor reduced motion. No changes to saving, history, labels or the full editor.
 - `./check`: 22 tests passed, 11 assets OK. All three fixtures passed in mobile WebKit and Chromium with normal and reduced motion. Automated growth checks at 320×568 and 390×844 kept the top fixed through both transitions. Verified scrolling at 375×390, interrupted growth, keyboard focus and cover recovery. No failing app checks. Next: independent review, CI and live phone-layout verification with fictional entries. No physical device test.
+
+## Repository organization — behavior-preserving cleanup
+
+- Baseline `1cf5e54`: `./check` passed (22 tests, 11 site files). All three browser fixtures passed in isolated WebKit and Chromium, normal and reduced motion. Captured 96 reference states at 320×568 and 390×844 with fictional records.
+- Moved the 22 unchanged test bodies into domain, storage and history suites under `tests/unit/`; standalone HTML fixtures now live in `tests/browser/`. The first split omitted `assert` in the mock host, causing 15 failures with blocked reads. Restored the import; `./check` passed again.
+- After the move all 12 browser runs passed. Next: strengthen fixture boundaries and the site check before separating browser responsibilities.
