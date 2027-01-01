@@ -62,6 +62,18 @@ h1 span {
   margin-right: 4px;
 }
 
+.months .today-btn {
+  border-radius: 100px;
+  white-space: nowrap;
+  transition: opacity .2s ease, translate .28s cubic-bezier(.2,.75,.3,1), transform .2s;
+}
+
+.months .today-btn[inert] {
+  opacity: 0;
+  translate: 0 -12px;
+  pointer-events: none;
+}
+
 #calendar {
   touch-action: pan-y pinch-zoom;
   border-block: 1px solid #646c8c36;
@@ -96,6 +108,31 @@ h1 span {
   scrollbar-width: none;
   margin-inline: -10px;
 }
+
+/* Fit up to nine whole rows. Leave the surrounding
+   controls at their natural size, even when the outer view has to scroll.
+   Budget --controls for the summary, main padding, toolbar, rules,
+   weekday labels, details and actions; margins and padding add 4.75 spaces. */
+.calendar-layout.months {
+  --space: clamp(14px, 1.8dvh, 24px);
+  --controls: 346px;
+  --break: 8px;
+  --weeks: calc(100dvh - env(safe-area-inset-bottom) - var(--controls) - 4.75 * var(--space) - var(--break));
+  --row: clamp(44px, round(down, var(--weeks) / 9, 1px), 60px);
+  --size: min(48px, var(--row) - 8px);
+}
+
+.months #wheel {
+  /* Use the bottom padding for month breaks without moving the controls. */
+  --tail: 0px;
+  box-sizing: content-box;
+  height: clamp(220px, round(down, var(--weeks), var(--step)), 9 * var(--step));
+  padding-bottom: var(--tail);
+  margin-bottom: calc(var(--break) - var(--tail));
+}
+
+.months #calendar { padding-bottom: max(12px, var(--space) * .75); }
+.months #days { row-gap: var(--break); }
 
 #wheel::-webkit-scrollbar { display: none; }
 

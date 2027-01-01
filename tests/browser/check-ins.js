@@ -27,19 +27,28 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     ]);
   }
 
+  function syncClock() {
+    win.document.body.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
+  }
+
+  function selectToday() {
+    syncClock();
+    click(find('#today').inert ? '.day[aria-current=date]' : '#today');
+  }
+
   async function checkGrowingQuestions() {
-    click('#today');
+    selectToday();
     assert(find('#dateTitle').textContent === 'Today, Mar 31', 'Toronto before midnight');
     click('.day[aria-label*="March 30, 2026"]');
     const boundary = find('.day[aria-current=date] .disc:has(small)');
     const dot = win.getComputedStyle(boundary, '::after');
     assert(dot.position === 'static' && parseFloat(dot.height) > 0, 'today dot reserves space below the stacked date');
-    click('#today');
+    selectToday();
     click('#log');
     await Promise.all(find('#entry').getAnimations().map(a => a.finished));
     click('#entry .close');
     now = '2026-04-01T04:00:08Z';
-    win.document.body.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
+    syncClock();
     await waitFor(() => !find('#entry').open, 'dismissal across midnight');
     assert(find('#dateTitle').textContent === 'Today, Apr 1', 'midnight during exit advances Today');
     click('#log');
@@ -87,7 +96,7 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     assert(find('#startNo').disabled && find('#entry .sample').textContent && !start.inert && time.inert, 'today changed before answer');
     await closeEntry();
     now = '2026-04-01T04:00:08Z';
-    click('#today');
+    selectToday();
     assert(localStorage.getItem('loom.check-ins') === null, 'back and close discard answers');
     click('#log');
     await finish('#no', 'Thank you! Nothing to log.');
@@ -142,7 +151,7 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     assert(win.location.href === url && find('#dateInfo').textContent === 'Period' && first.firstDay &&
       first.noticed === 'Night' && first.when === null,
       'handler saves the draft locally to the displayed day without navigating');
-    click('#today');
+    selectToday();
     assert(find('#dateTitle').textContent === 'Today, Apr 2' && find('#dateInfo').textContent === 'No entry', 'new day blank');
     click('.day[aria-label*="March 31, 2026"]');
     click('#log');
@@ -215,8 +224,8 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     const viewBottom = find('.calendar-view').getBoundingClientRect().bottom;
     assert(find('#log').getBoundingClientRect().bottom + 6 <= viewBottom && find('#summary').getBoundingClientRect().top >= viewBottom,
       'compact view leaves room for the 3px keyboard outline and its 3px offset above the summary');
-    // On April 2 the center of the calendar is still in the future.
-    click('.day[aria-label*="April 1, 2026"]');
+    // March's final row is at the top after editing March 31.
+    click('#next');
     click('#prev');
     click('#selectDays');
     click('#next');
@@ -228,7 +237,7 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     // Start each route on a fresh today, then reopen the saved day in the full editor.
     for (const [day, answer] of [[2, '#startNo'], [3, '#skip'], [4, '#quickTimes button[data-time=Morning]']]) {
       now = `2026-04-0${day}T12:00:00Z`;
-      click('#today');
+      selectToday();
       click('#log');
       click('#yes');
       if (answer !== '#startNo') click('#startYes');
@@ -239,7 +248,7 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
       await closeEntry();
     }
     now = '2026-04-05T12:00:00Z';
-    click('#today');
+    selectToday();
     click('#log');
     click('#logFeelings');
     assert(visible('#feelings') && !find('#period').getClientRects().length && find(save).disabled, 'feelings only');
@@ -252,13 +261,16 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
 
   async function checkRollAndSelection() {
     click('.day[aria-label*="April 1, 2026"]');
-    // April 27 moves from April's last visible row to the first Monday of May's grid.
+    const pill = find('#today');
+    assert(pill.inert, 'choosing another day does not reveal Today while the dot is visible');
     async function rollToMay() {
       const wheel = find('#wheel');
-      const top = () => find('.day[aria-label*="April 27, 2026"]').getBoundingClientRect().top -
+      const top = () => find('.day[aria-label*="May 1, 2026"]').getBoundingClientRect().top -
         wheel.getBoundingClientRect().top;
       const start = top(), deadline = performance.now() + 1500;
       assert(start > 0 && find('#month').textContent === 'April 2026', 'starting in April');
+      syncClock();
+      assert(!pill.inert && pill.textContent === 'Click to go today', 'pill appears when today is outside the wheel');
       click('#today');
       if (win.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         assert(Math.abs(top()) <= 1, 'Today aligns immediately with reduced motion');
@@ -271,9 +283,9 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
           aligned = Math.abs(y) <= 1 ? aligned + 1 : 0;
         }
         assert(moved, 'Today rolls through an intermediate position');
-        assert(aligned === 2, 'Today settles on the week of April 27');
+        assert(aligned === 2, 'Today settles on the first row of May');
       }
-      assert(find('#month').textContent === 'May 2026', 'Today shows May');
+      assert(pill.inert && find('#month').textContent === 'May 2026', 'Today shows May and withdraws the pill');
     }
     now = '2026-05-10T12:00:00Z';
     offset = 2;
@@ -291,11 +303,11 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     assert(find('.day[aria-label*="May 11, 2026"]:enabled'), 'future days can be picked');
     await confirmWrite(find('#mark'));
     assert(find('#dateInfo').textContent === 'Period', 'no inferred cycle for logged day');
-    click('#today');
+    selectToday();
     offset = 1;
     win.document.dispatchEvent(new Event('visibilitychange'));
     await enter();
-    click('#today');
+    selectToday();
     assert(find('#dateInfo').textContent === 'No entry' && !find('[aria-current]').classList.contains('future'), 'Paris to London');
     click('#log');
     click('#logFeelings');
@@ -308,12 +320,12 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     find('#logForm').requestSubmit();
     assert(find('#entry').open, 'future submit blocked');
     await closeEntry();
-    click('#today');
+    selectToday();
     assert(find('#dateInfo').textContent === 'Period', 'stored day stable across clock changes');
     await reopen('next');
     win.Date = clock;
     await enter();
-    click('#today');
+    selectToday();
     assert(find('#dateInfo').textContent === 'Period' && win.document.querySelectorAll('.day.period').length === 2,
       'reopen with a new URL version keeps exactly the two saved days');
     const may = n => `.day[aria-label*="May ${n}, 2026"]`;
@@ -407,7 +419,7 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     now = '2026-01-01T12:00:00Z';
     win.Date = clock;
     await enter();
-    click('#today');
+    selectToday();
     click('#log');
     assert(find('#when [value=Evening]').checked && find('#when [value=Evening]+span').textContent === 'Evening' &&
       find('#noticed').hidden, 'previous time stays separate');
