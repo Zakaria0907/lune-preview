@@ -49,8 +49,12 @@ function finish(result){
   problem=result===true?null:result;
   if(!problem) entries=diary.entries;
   if($("entry").open){
-    if(problem) notice(sample,problem);
-    else {$("entry").close();drawCalendar()}
+    if(problem) updateSave();
+    else {
+      if(asking()) thankYou("Thank you!");
+      else $("entry").close();
+      drawCalendar();
+    }
   }else{
     notice(footer,problem);
     if(!problem){
@@ -71,7 +75,7 @@ async function persist(change){
     if(Date.now()>=deadline) conceal();
     syncDate();
     if(cover.open || $("entry").open!==editing) pending=null;
-    return pending===change && (!editing || formDay<=today);
+    return pending===change && (!editing || (asking()?formDay===today:formDay<=today));
   },()=>finish(true));
   if(pending===change) finish(result || "failed");
 }
@@ -429,7 +433,63 @@ function limitMoods(){
   const full=$("feelings").querySelectorAll("[name=mood]:checked").length>=entries.maxMoods;
   for(const mood of $("feelings").querySelectorAll("[name=mood]")) mood.disabled=full&&!mood.checked;
 }
-function openEntry(){
+const logForm=$("logForm");
+const questions={
+  period:"Do you have your period today?",
+  start:"Is this the first day of your period?",
+  time:"When did you first notice your period?",
+  feelings:"How are you feeling?"
+};
+const asking=()=>["period","start","time"].includes(logForm.dataset.step);
+let dismissTimer, lastTap;
+function showStep(step,title=questions[step]){
+  problem=null;
+  notice(sample,null);
+  logForm.dataset.step=step;
+  $("logTitle").textContent=title;
+  if($("entry").open) $("logTitle").focus();
+}
+function thankYou(message){
+  showStep("done",message);
+  logForm.querySelector(".close").setAttribute("aria-label","Close");
+  dismissTimer=setTimeout(()=>$("entry").close(),1100);
+}
+$("quickTimes").innerHTML=entries.noticeTimes.map(value=>
+  `<button type="button" data-time="${value}">${noticeLabels[value]}</button>`).join("");
+// A double tap in the same spot must not answer the next question as well.
+logForm.addEventListener("click",e=>{
+  if(!logForm.dataset.step || !e.detail) return;
+  if(lastTap && e.timeStamp-lastTap.timeStamp<350 &&
+    Math.hypot(e.clientX-lastTap.clientX,e.clientY-lastTap.clientY)<36){
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }else lastTap=asking()?e:null;
+},true);
+$("quick").onclick=e=>{
+  const button=e.target.closest("button");
+  if(!button || !asking() || formDay!==today) return;
+  const {step}=logForm.dataset;
+  if(button.id==="back"){
+    interrupt();
+    return showStep(step==="time"?"start":"period");
+  }
+  if(pending) return;
+  if(step==="period"){
+    if(button.id==="no") thankYou("Thank you! Nothing to log.");
+    if(button.id==="yes") showStep("start");
+    if(button.id==="logFeelings") showStep("feelings");
+    return;
+  }
+  if(step==="start" && button.id==="yes") return showStep("time");
+  const entry={...draft(),period:true};
+  if(step==="time"){
+    entry.firstDay=true;
+    if(button.dataset.time) entry.noticed=button.dataset.time;
+    else if(button.id!=="skip") return;
+  }else if(button.id!=="no") return;
+  persist(next=>next.save(formDay,entry));
+};
+function openEntry(event){
   if(pending) return;
   problem=blocked;
   if(selected>today){
@@ -440,7 +500,12 @@ function openEntry(){
   formDay=selected;
   const prev=entries.get(formDay);
   $("logDate").textContent=full(formDay);
-  $("logTitle").textContent=prev?"Edit check-in":"Daily check-in";
+  clearTimeout(dismissTimer);
+  lastTap=event.detail?event:null;
+  logForm.querySelector(".close").setAttribute("aria-label","Close without saving");
+  delete logForm.dataset.step;
+  if(!prev && formDay===today && !blocked) showStep("period");
+  else $("logTitle").textContent=prev?"Edit check-in":"Daily check-in";
   $("delete").hidden=!prev;
   confirmingDelete=false;
   $("delete").textContent="Delete";
@@ -459,13 +524,13 @@ function openEntry(){
     }).join("");
   }
   $("choices").innerHTML=`
-    <fieldset id="noticed"><legend>When did you first notice your period? <small>Optional</small></legend>
+    <fieldset id="noticed"><legend>${questions.time} <small>Optional</small></legend>
       <div class="options">${options("noticed",entries.noticeTimes,prev?.noticed)}</div>
     </fieldset>
     ${prev?.time?`<fieldset id="when"><legend>Previous time of day <small>Optional</small></legend>
       <div class="options">${options("when",entries.times,prev.time)}</div>
     </fieldset>`:""}
-    <div id="feelings" role="group" aria-label="How are you feeling?">
+    <div id="feelings" role="group" aria-label="${questions.feelings}">
       <fieldset><legend>Mood <small>Up to 2</small></legend>
         <div class="options">${options("mood",entries.moods,prev?.moods)}</div>
       </fieldset>
@@ -497,7 +562,10 @@ function updateSave(){
   $("delete").disabled=!!blocked || future;
   $("logForm").querySelector("[type=submit]").disabled=!!blocked || !entries.canSave(formDay,draft(),$("clearPotential").checked);
   notice(sample,problem);
-  if(future) sample.textContent="This date is now in the future. You can’t save it yet.";
+  const changed=asking() && formDay!==today;
+  for(const button of $("quick").querySelectorAll("button")) button.disabled=changed;
+  if(changed) sample.textContent="The date changed. Close and choose the day again.";
+  else if(future) sample.textContent="This date is now in the future. You can’t save it yet.";
 }
 $("log").onclick=openEntry;
 $("logForm").onchange=e=>{
@@ -516,6 +584,7 @@ $("logForm").onchange=e=>{
 $("logForm").onsubmit=e=>{
   e.preventDefault();
   syncDate();
+  if(asking() || logForm.dataset.step==="done") return;
   const entry=draft(), clear=$("clearPotential").checked;
   if(entries.canSave(formDay,entry,clear)) persist(next=>next.save(formDay,entry,clear));
 };
@@ -616,7 +685,7 @@ for(const event of ["pointerdown","keydown","click"]) document.addEventListener(
 document.addEventListener("keydown",e=>{
   if(e.key!=="Enter") return;
   if(!e.repeat) coverEnter=cover.open;
-  else if(cover.open || coverEnter) e.preventDefault();
+  else if(cover.open || coverEnter || ($("entry").open && logForm.dataset.step)) e.preventDefault();
 });
 cover.onkeydown=e=>{if(e.key==="Tab") $("reveal").classList.add("keyboard")};
 cover.oncancel=e=>e.preventDefault();

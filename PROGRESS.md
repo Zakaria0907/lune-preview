@@ -192,3 +192,9 @@
 - Keep the storage key, validation and locked saves. Write v4 after an explicit change. Read v1–v3 without reinterpreting old times, and show the old time editor only on dates with a previous answer. Updated the guide, versioned assets and all three browser fixtures.
 - Before implementation four checks failed: two new first-day cases and two assertions expecting the new version. `./check` now passes (22 tests, 11 assets), as do browser fixture syntax and `git diff --check`. Next: independent review, CI and live mobile browser verification with fictional entries. No local preview or physical device test.
 - Follow-up before release: add 7:00, 13:00, 19:00 and 1:00 in parentheses to just the four first-notice choices. No change to IDs, history, typography or selection logic. Added a compact label-fit assertion. Next: review the final range and check live mobile widths.
+
+## Log today, one question at a time
+
+- On a blank today, ask about bleeding and then the first day. No to the first question saves nothing. No to the second saves an ordinary period day. A time or Skip saves the first day. Keep the date visible and allow Back or closing before the final choice. Log feelings opens the same optional controls independently. Edits, pink days and past days still use the full editor.
+- Reuse the v4 diary, locked writes and privacy cover. Wait for publication before thanking someone for a save. Reject repeated taps, held Enter and a change of date mid-question. The initial checksum refresh command had a shell quoting error; corrected it and verified the resulting asset versions and hashes.
+- `./check` passed (22 tests and 11 assets), as did `git diff --check` and all three browser fixtures in isolated mobile WebKit and Chromium. Next: independent review, CI, then check the published files and live phone layouts with fictional entries. No physical device test.
