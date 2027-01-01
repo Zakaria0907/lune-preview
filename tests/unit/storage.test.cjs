@@ -109,7 +109,16 @@ test("recheck expiry and stale bytes immediately before publishing a staged edit
 });
 
 test("unsupported snapshots block the entire diary; other tabs cannot be overwritten", async () => {
+  const row = { period: true, when: null, mood: [], pain: null };
+  const snapshot = (version, patch) => JSON.stringify({ version, rows: [[jan1 + 1, { ...row, ...patch }]] });
   const invalidSnapshots = [
+    snapshot(6, {}),
+    ...[1, 2, 3, 4].flatMap(version => [
+      { pain: 1 }, { pain: "Strong" }, { mood: ["Happy", "Tense", "Low"] },
+      { mood: ["Sad"] }, { mood: ["Angry"] }, ...["Headache", "Cramps", "Dizziness"].map(id => ({ symptoms: [id] }))
+    ].map(patch => snapshot(version, patch))),
+    ...[undefined, "None", "Strong", "1", 0, -1, 6, 1.5, false, [], {}].map(pain => snapshot(5, { pain })),
+    ...[{ mood: ["Sad", "Sad"] }, { symptoms: ["Dizzy"] }, { unknown: true }].map(patch => snapshot(5, patch)),
     "{", v1.replace('":1,', '":5,'), v1.replace('"period":true', '"potential":true'),
     ...[v1, v2].flatMap(raw => [raw.replace('"Calm"', '"Anxious"'), raw.replace('"Calm"', '"Irritable"'),
       raw.replace('"pain"', '"symptoms":[],"pain"'), raw.replace('"pain"', '"symptoms":["Fatigue"],"pain"')]),

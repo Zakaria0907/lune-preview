@@ -44,11 +44,27 @@ const tabStore = (rows = new Map()) => {
   return { read, write, remove: day => rows.delete(day) };
 };
 
+tabStore.version = 5;
+
 const localDiary = (host, checkIns, today) => {
   const key = "loom.check-ins";
-  const writeVersion = 4;
+  // In-memory rows always carry string IDs. Only v5 snapshot bytes use levels.
+  const painIds = ["None", "Mild", "Moderate", "Strong", "Severe"];
+
+  function encode([day, row]) {
+    if (!Object.hasOwn(row, "pain") || row.pain === null) return [day, row];
+    const level = painIds.indexOf(row.pain) + 1;
+    if (!level) throw new Error("Unsupported pain");
+    return [day, { ...row, pain: level }];
+  }
 
   function validateHistory(version, row, entry) {
+    if (version === 5) return;
+    if ((entry.pain !== null && !["None", "Mild", "Moderate", "Severe"].includes(entry.pain)) ||
+      entry.moods.length > 2 || entry.moods.some(id => !["Calm", "Happy", "Low", "Tense", "Irritable", "Anxious"].includes(id)) ||
+      entry.symptoms.some(id => !["Nausea", "Bloating", "Fatigue"].includes(id))) {
+      throw new Error("Unsupported legacy record");
+    }
     if (version < 4 && entry.firstDay) throw new Error("Unsupported first day");
     if (version === 1 && entry.potential) throw new Error("Unsupported v1 record");
     if (version < 3 && (Object.hasOwn(row, "symptoms") ||
@@ -64,12 +80,17 @@ const localDiary = (host, checkIns, today) => {
     const { get, canSave, plan, times, noticeTimes, moods, pains, symptoms, maxMoods } = checkIns(tabStore(rows), today);
     if (bytes !== null) {
       const data = JSON.parse(bytes);
-      if (![1, 2, 3, 4].includes(data.version) || !Array.isArray(data.rows) || Object.keys(data).length !== 2) {
+      if (![1, 2, 3, 4, 5].includes(data.version) || !Array.isArray(data.rows) || Object.keys(data).length !== 2) {
         throw new Error("Unsupported snapshot");
       }
       for (const pair of data.rows) {
         if (!Array.isArray(pair) || pair.length !== 2 || rows.has(pair[0])) throw new Error("Unsupported row");
         const [day, row] = pair;
+        if (data.version === 5 && Object.hasOwn(row, "pain") && row.pain !== null) {
+          const level = row.pain;
+          if (!Number.isInteger(level) || level < 1 || level > painIds.length) throw new Error("Unsupported pain");
+          row.pain = painIds[level - 1];
+        }
         rows.set(day, row);
         validateHistory(data.version, row, get(day)); // Validate even future dates after a clock rollback.
       }
@@ -112,7 +133,7 @@ const localDiary = (host, checkIns, today) => {
       // Map itself: the change callback can retain its writer after returning.
       const staged = new Map(current.rows);
       if (change(checkIns(tabStore(staged), today)) !== true) return false;
-      const bytes = JSON.stringify({ version: writeVersion, rows: [...staged] });
+      const bytes = JSON.stringify({ version: tabStore.version, rows: [...staged].map(encode) });
       const next = decode(bytes);
 
       if (active() !== true) return "failed";
