@@ -1,23 +1,14 @@
 :root {
-  --gutter: 10px;
   --paper: #fdfdff;
   --divider: 1px solid #e4e5ee;
-  --sheet-radius: 32px;
-  --pill: 100vw;
-  --ease: .2s ease;
+  --ease: var(--interaction, 200ms) ease;
   --rise: .42s;
 }
 
 .feeling-card {
   flex: none;
-  margin: var(--gutter);
-  min-height: 56px;
-  padding: 0 18px;
-  border-radius: calc(var(--sheet-radius) - var(--gutter));
-  font-size: 1rem;
-  justify-content: space-between;
-  font-weight: 550;
-  letter-spacing: -.025em;
+  margin: var(--gutter, 10px);
+  width: auto;
 }
 
 .bottom-sheet {
@@ -25,7 +16,7 @@
   height: 87dvh;
   margin: auto auto 0;
   border: 0;
-  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+  border-radius: var(--sheet-radius, 32px) var(--sheet-radius, 32px) 0 0;
   background: var(--paper);
   /* Extend the surface through the few pixels of spring overshoot. */
   box-shadow: 0 16px var(--paper);
@@ -68,7 +59,7 @@ dialog.bottom-sheet[open]:not(#cover)::backdrop { animation-duration: var(--rise
   width: 40px;
   height: 5px;
   background: #c9ccda;
-  border-radius: var(--pill);
+  border-radius: var(--pill, 100px);
 }
 
 .sheet-scroll {
@@ -76,30 +67,30 @@ dialog.bottom-sheet[open]:not(#cover)::backdrop { animation-duration: var(--rise
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 var(--inset) var(--inset);
-  scroll-padding: 8px;
+  scroll-padding: var(--space-2, 8px);
 }
 
 .sheet-scroll h2 { outline: none; }
 
-.sheet-scroll > p { margin-top: 4px; color: var(--muted); font-size: .9375rem; letter-spacing: -.015em; }
+.sheet-scroll > p { margin-top: var(--space-1, 4px); color: var(--muted); font-size: var(--text-md, .9375rem); letter-spacing: var(--tracking, -.015em); }
 
 .sheet-footer {
   flex: none;
-  padding: 14px var(--inset) max(16px, env(safe-area-inset-bottom));
+  padding: 14px var(--inset) max(var(--space-4, 16px), env(safe-area-inset-bottom));
   border-top: var(--divider);
 }
 
-.sheet-footer p:not(:empty) { font-size: .875rem; margin-bottom: var(--gutter); }
+.sheet-footer p:not(:empty) { font-size: var(--text-sm, .875rem); margin-bottom: var(--gutter, 10px); }
 .sheet-footer .form-actions { margin: 0; }
 
-#feelingChoices { display: grid; gap: 24px; margin-top: 24px; }
+#feelingChoices { display: grid; gap: var(--space-6, 24px); margin-top: var(--space-6, 24px); }
 
 .bottom-sheet legend {
   width: 100%;
   font-size: 1.125rem;
-  font-weight: 590;
+  font-weight: var(--weight-title, 590);
   letter-spacing: -.035em;
-  padding-bottom: var(--gutter);
+  padding-bottom: var(--gutter, 10px);
   border-bottom: var(--divider);
   margin-bottom: 14px;
 }
@@ -107,8 +98,8 @@ dialog.bottom-sheet[open]:not(#cover)::backdrop { animation-duration: var(--rise
 .mood { --tint: #f1edff; --selected: #ded4ff; --edge: #8065c1; }
 .symptom { --tint: #e3f6ee; --selected: #bef0d9; --edge: #378363; }
 
-.chips { display: flex; flex-wrap: wrap; gap: var(--gutter); align-items: center; }
-.previous { margin-top: var(--gutter); color: var(--muted); font-size: .875rem; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--gutter, 10px); align-items: center; }
+.previous { margin-top: var(--gutter, 10px); color: var(--muted); font-size: var(--text-sm, .875rem); }
 .chip { position: relative; user-select: none; }
 
 .chip input, .slider input {
@@ -119,7 +110,6 @@ dialog.bottom-sheet[open]:not(#cover)::backdrop { animation-duration: var(--rise
   margin: 0;
   opacity: 0;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 }
 
 .chip span {
@@ -127,13 +117,13 @@ dialog.bottom-sheet[open]:not(#cover)::backdrop { animation-duration: var(--rise
   gap: 7px;
   align-items: center;
   min-height: var(--tap);
-  padding: 0 16px 0 12px;
-  border-radius: var(--pill);
+  padding: 0 var(--space-4, 16px) 0 var(--space-3, 12px);
+  border-radius: var(--pill, 100px);
   background: var(--tint);
   color: var(--ink);
-  font-size: .9375rem;
-  letter-spacing: -.02em;
-  font-weight: 510;
+  font-size: var(--text-md, .9375rem);
+  letter-spacing: var(--tracking-field, -.02em);
+  font-weight: var(--weight-medium, 510);
   pointer-events: none;
   transition: background var(--ease), box-shadow var(--ease), transform var(--ease);
 }
@@ -145,16 +135,13 @@ dialog.bottom-sheet[open]:not(#cover)::backdrop { animation-duration: var(--rise
 .pain legend { margin: 0; }
 .pain-caption { display: grid; align-items: center; min-height: var(--tap); }
 .pain-caption > * { grid-area: 1/1; }
-.pain-caption > span { justify-self: center; font-weight: 540; letter-spacing: -.02em; }
+.pain-caption > span { justify-self: center; font-weight: 540; letter-spacing: var(--tracking-field, -.02em); }
 .pain-caption:has(button[hidden]) { color: var(--muted); }
 
 .pain-caption button {
   justify-self: end;
-  font-size: .875rem;
-  min-height: var(--tap);
   min-width: var(--tap);
-  color: var(--muted);
-  font-weight: 520;
+  min-height: var(--tap);
 }
 
 .outgoing { --offset: -5px; animation: word .08s ease-in reverse both; }
@@ -189,7 +176,7 @@ dialog.bottom-sheet[open]:not(#cover)::backdrop { animation-duration: var(--rise
   align-items: center;
   height: 8px;
   background: var(--mist);
-  border-radius: var(--pill);
+  border-radius: var(--pill, 100px);
   pointer-events: none;
 }
 
@@ -198,7 +185,7 @@ dialog.bottom-sheet[open]:not(#cover)::backdrop { animation-duration: var(--rise
   content: "";
   position: absolute;
   background: var(--active);
-  border-radius: var(--pill);
+  border-radius: var(--pill, 100px);
   transition: background var(--ease), left .12s ease-out, width .12s ease-out;
 }
 
@@ -217,11 +204,9 @@ dialog.bottom-sheet[open]:not(#cover)::backdrop { animation-duration: var(--rise
 
 @media (hover: hover) {
   .chip input:hover:not(:checked) + span { box-shadow: inset 0 0 0 1px var(--edge); }
-  .pain-caption button:hover { color: var(--ink); }
 }
 
 @media (max-height: 600px) {
-  .feeling-card { min-height: var(--tap); }
   #logForm:has(.feeling-card) #quick h3 { font-size: 1rem; }
 }
 

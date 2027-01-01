@@ -32,7 +32,7 @@ export function createFeelingControls(container, onChange) {
         <legend id="painTitle">Pain level</legend>
         <div class="pain-caption">
           <span id="painValue" aria-hidden="true"></span>
-          <button id="clearPain" type="button" aria-label="Clear pain level">Clear</button>
+          <button class="button quiet" id="clearPain" type="button" aria-label="Clear pain level">Clear</button>
         </div>
         <div class="slider">
           <input id="painLevel" aria-labelledby="painTitle" name="pain" type="range" min="1" max="${entries.pains.length}" step="1">

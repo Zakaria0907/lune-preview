@@ -114,7 +114,13 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
     tap('#applyFeelings');
     assert(!cover.open && !grant, 'double tap on cover cannot submit standalone feelings');
   }
+  grant = null;
+  find('#applyFeelings').click();
+  assert(grant && find('#applyFeelings[aria-busy=true]'), 'standalone Save shows the pending write');
   await confirmWrite(find('#cancelFeelings'));
+  grant();
+  assert(!find('#applyFeelings[aria-busy]') && localStorage.getItem('loom.check-ins') === null,
+    'canceling the sheet clears the pending write before the lock arrives');
   await closeEntry();
   locks.request = request;
   find('#prev').click(); // A blank past day opens the full editor.
@@ -128,6 +134,9 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
   apply.focus();
   win.dispatchEvent(new Event('pagehide'));
   assert(cover.matches(':modal') && find('#entry:modal') && find('#feelings:modal'), 'cover over both drafts');
+  const shield = win.getComputedStyle(cover);
+  assert(shield.opacity === '1' && shield.borderRadius === '0px' && shield.backgroundColor.startsWith('rgb('),
+    'return cover is immediately opaque to its corners');
   find('#reveal').click();
   win.dispatchEvent(new Event('pagehide'));
   assert(cover.open && !cover.classList.contains('opening') && !cover.getAnimations().length, 'hide interrupts reveal');

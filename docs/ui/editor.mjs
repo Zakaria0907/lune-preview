@@ -1,6 +1,6 @@
 import { fullDate } from "./dates.mjs?v=2841524e4e40";
 import { labels, noticeLabels, showWarning } from "./check-in-labels.mjs?v=7ccfa38cfb61";
-import { createFeelings } from "./feelings.mjs?v=7a38a1b2f8ca";
+import { createFeelings } from "./feelings.mjs?v=9082dc0fd51c";
 
 const questions = {
   period: "Do you have your period today?",
@@ -155,6 +155,7 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
 
   function resetDelete() {
     confirmingDelete = confirmingRemoval = false;
+    saveButton.classList.remove("danger");
     saveButton.textContent = "Save check-in";
     deleteButton.textContent = "Delete";
   }
@@ -279,6 +280,7 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
       if (confirmingRemoval) return writes.persist(writer => writer.remove(formDay), saveButton);
       resetDelete();
       confirmingRemoval = true;
+      saveButton.classList.add("danger");
       saveButton.textContent = "Confirm removal";
       return;
     }

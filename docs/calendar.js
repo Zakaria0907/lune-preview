@@ -5,8 +5,8 @@
   const [{ localDay }, { createCalendar }, { createEditor }, { createCover }] = await Promise.all([
     import("./ui/dates.mjs?v=2841524e4e40"),
     import("./ui/week-calendar.mjs?v=838a1c204261"),
-    import("./ui/editor.mjs?v=84571075bfa9"),
-    import("./ui/cover.mjs?v=810c500071fd")
+    import("./ui/editor.mjs?v=a10db9c3c7ff"),
+    import("./ui/cover.mjs?v=97749e88348b")
   ]);
 
   let today = localDay();
