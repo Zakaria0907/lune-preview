@@ -88,7 +88,14 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
     localStorage.getItem('loom.check-ins') === null, 'a pending Yes then No cannot save under the cover');
   await closeEntry();
   find('#log').click();
-  find('#logFeelings').click();
+  stamp += 500;
+  tap('#logFeelings');
+  for (const type of ['pointerdown', 'touchstart', 'pointerup']) {
+    const event = new win.PointerEvent(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'timeStamp', { value: stamp + 100 });
+    assert(!find('#painLevel').dispatchEvent(event), 'second tap over the slider blocked before ' + type);
+  }
+  assert(find('#painValue').textContent === 'Not set', 'opening the sheet cannot select a pain level');
   find('#painLevel').focus();
   pressEnter();
   find('#clearPain').focus();

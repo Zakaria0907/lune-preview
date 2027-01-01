@@ -190,10 +190,14 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
     lastTap = event.detail ? event : null;
   }
 
+  function repeatsTap(event) {
+    return lastTap && event.timeStamp - lastTap.timeStamp < 350 &&
+      Math.hypot(event.clientX - lastTap.clientX, event.clientY - lastTap.clientY) < 36;
+  }
+
   function guardBurst(event) {
     if (!event.detail) return;
-    if (lastTap && event.timeStamp - lastTap.timeStamp < 350 &&
-      Math.hypot(event.clientX - lastTap.clientX, event.clientY - lastTap.clientY) < 36) {
+    if (repeatsTap(event)) {
       event.preventDefault();
       event.stopImmediatePropagation();
       rememberTap(event);
@@ -201,7 +205,22 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
     else lastTap = null; // Repeated chip taps are intentional toggles.
   }
   dialog.addEventListener("click", guardBurst, true);
-  byId("feelings").addEventListener("click", guardBurst, true);
+  const sheetDialog = byId("feelings");
+  sheetDialog.addEventListener("click", guardBurst, true);
+
+  // A native range acts on touchstart or mousedown, before a click can be
+  // blocked. Suppress the entire second press, including the minimum-stop tap.
+  let blockedPress;
+  function guardSlider(event) {
+    if (event.target.id !== "painLevel") return;
+    if (event.type === "pointerdown") blockedPress = repeatsTap(event);
+    if (!blockedPress) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+  for (const type of ["pointerdown", "touchstart", "pointerup"]) {
+    sheetDialog.addEventListener(type, guardSlider, true);
+  }
 
   byId("quickTimes").innerHTML = records.entries.noticeTimes.map(value =>
     `<button type="button" data-time="${value}">${noticeLabels[value]}</button>`).join("");
