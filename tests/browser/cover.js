@@ -25,11 +25,15 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
     const style = win.getComputedStyle(cover);
     assert(style.getPropertyValue('--x') === '8px' && style.getPropertyValue('--y') === '16px', 'circle starts at tap');
     const [wipe] = cover.getAnimations();
+    wipe.currentTime = 0;
+    assert(style.maskImage.endsWith(' 100%)'), 'mask has a full-size outer stop at zero radius');
     const blocks = ['.branding', '#calendar', '.details', '#log', '#selectDays'].map(s => find(s).getAnimations()[0]);
     const delays = blocks.map(a => a.effect.getTiming().delay);
     assert(delays.every((t, i) => !i || t > delays[i - 1]), 'blocks enter in order');
     assert(blocks.every(a => a.effect.getTiming().easing === 'ease-out' && win.getComputedStyle(a.effect.target).opacity === '0'), 'no early flash');
     for (const a of [wipe, ...blocks]) a.currentTime = wipe.effect.getTiming().duration * .8;
+    const radius = parseFloat(style.getPropertyValue('--radius'));
+    assert(radius > 0 && radius < 108, 'circle expands continuously instead of switching in one step');
     assert(Number(win.getComputedStyle(find('#calendar')).opacity) > .9, 'calendar visible before the circle clears');
     find('#log').click();
     assert(cover.matches(':modal') && !find('#entry').open, 'no tap-through during entrances');

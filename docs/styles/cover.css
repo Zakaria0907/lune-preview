@@ -52,7 +52,9 @@
 @property --radius { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
 
 #cover.opening {
-  mask-image: radial-gradient(circle farthest-corner at var(--x) var(--y), transparent calc(var(--radius) - 8%), #000 var(--radius));
+  /* WebKit normalizes negative stops by the last offset. Keep it nonzero at the first frame. */
+  mask-image: radial-gradient(circle farthest-corner at var(--x) var(--y),
+    transparent calc(var(--radius) - 8%), #000 var(--radius), #000 100%);
 }
 
 @keyframes drift {
