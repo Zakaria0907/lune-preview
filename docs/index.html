@@ -9,10 +9,10 @@
  <meta name="description" content="A cycle calendar for logging periods, moods, pain and symptoms.">
  <link rel="icon" type="image/png" sizes="64x64" href="loom-ribbon.png">
  <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin>
- <link rel="stylesheet" href="styles.css?v=cb8b0c4f5c72">
+ <link rel="stylesheet" href="styles.css?v=e1df8f473532">
  <script src="check-ins.js?v=35684c8951f3" defer></script>
  <script src="tab-store.js?v=f7242b2f1580" defer></script>
- <script src="calendar.js?v=5de33b46c6dc" defer></script>
+ <script src="calendar.js?v=9bb16f70dbaa" defer></script>
 <!-- Tabler Icons v3.34.1 · https://github.com/tabler/tabler-icons/tree/v3.34.1/icons/outline
 MIT License
 
@@ -101,13 +101,13 @@ SOFTWARE.
     <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#upIcon" y="-4"/><use href="#downIcon" y="4"/></svg><span>Switch months or scroll by week.</span></li>
     <li><i aria-hidden="true" class="example now">8</i><span>Tap <b>Today</b> to return to the dot.</span></li>
     <li><i aria-hidden="true" class="example picked">9</i><span>Tap a date for details. Dark fill or rim means selected.</span></li>
-    <li><i aria-hidden="true" class="example confirmed">10</i><span>Red means confirmed bleeding. Turn on <b>Period logged</b> for today or a past day, then save. If it’s the <b>First day of this period</b>, you can mark it and add when you first noticed it.</span></li>
+    <li><i aria-hidden="true" class="example confirmed">10</i><span>Red means a period day. If today is blank, tap <b>Log today</b>. Answer <b>No</b> to the first question to close without saving. If you answer <b>Yes</b>, tell Loom if it’s the first day. <b>No</b> saves a period day. For the first day, tap a time or <b>Skip</b> to save.</span></li>
     <li><i aria-hidden="true" class="example dotted">11</i><span>Pink dots mean possible bleeding, not a prediction. On future dates, tap <b>Mark potential</b> or <b>Clear potential</b>.</span></li>
     <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#selectIcon"/></svg><span>Tap <b>Select days</b> or hold and drag over just the dates you want. Drag to the top or bottom to scroll. Lift to pause. Tap to adjust.</span></li>
     <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span>Check the count. Tap <b>Mark period</b>, <b>Mark potential</b> or <b>Mark days</b> for both. <b>Unmark all</b> clears selected marks. Unmarking a period day also clears its first-day mark and the time you noticed it. Other details stay.</span></li>
     <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6l-12 12M6 6l12 12"/></svg><span><b>Cancel</b> drops the preview without saving.</span></li>
-    <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Choose up to two moods, one pain level and any symptoms. All are optional. <b>No pain</b> records an answer; skipping doesn’t. Tap again to clear a choice, then <b>Save check-in</b>.</span></li>
-    <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#pencil"/></svg><span>When a pink day arrives, edit it to <b>Confirm bleeding</b> or <b>Clear potential</b>, then save. Leave both off to keep the dots.</span></li>
+    <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>For feelings only, tap <b>Log today</b> then <b>Log feelings</b>. Choose up to two moods, one pain level and any symptoms. All are optional. <b>No pain</b> records an answer; skipping doesn’t. Tap again to clear a choice, then <b>Save check-in</b>.</span></li>
+    <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#pencil"/></svg><span>For edits or past dates, turn on <b>Period logged</b> and save. You can also mark the <b>First day of this period</b>. When a pink day arrives, edit it to <b>Confirm bleeding</b> or <b>Clear potential</b>, then save. Leave both off to keep the dots.</span></li>
     <li><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg><span><b>Delete</b> then <b>Confirm delete</b> removes the entire check-in.</span></li>
    </ul>
    <p class="sample">Use fictional data only. Entries are saved in this browser. Other pages on this site can read them. Clearing site data deletes them. Safari and the Home Screen app may keep separate entries.</p>
@@ -117,9 +117,17 @@ SOFTWARE.
  <dialog id="entry" aria-labelledby="logTitle" aria-describedby="logDate">
   <form class="sheet" id="logForm">
    <div class="dialog-header">
-    <h2 id="logTitle">Daily check-in</h2><button type="button" class="close" aria-label="Close without saving"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button>
+    <h2 id="logTitle" tabindex="-1">Daily check-in</h2><button type="button" class="close" aria-label="Close without saving"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button>
    </div>
    <p id="logDate"></p>
+   <section id="quick" aria-labelledby="logTitle">
+    <button type="button" id="yes"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Yes</button>
+    <button type="button" id="no"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>No</button>
+    <div id="quickTimes"></div>
+    <button type="button" id="logFeelings">Log feelings</button>
+    <button type="button" id="back">Back</button>
+    <button type="button" id="skip">Skip</button>
+   </section>
    <label class="period-toggle"><input type="checkbox" name="period" id="period"><span>Period logged</span></label>
    <label class="period-toggle" id="clearOption" hidden><input type="checkbox" name="clearPotential" id="clearPotential"><span>Clear potential</span></label>
    <label class="period-toggle" id="firstDayOption" hidden><input type="checkbox" name="firstDay" id="firstDay"><span>First day of this period</span></label>

@@ -57,6 +57,37 @@ window.onload=async()=>{
   await enter();
   assert(win.getComputedStyle(find('#calendar')).transform==='none','wheel has no lingering transform');
   find('#log').click();
+  let stamp=0;
+  function tap(selector){
+    const event=new win.MouseEvent('click',{bubbles:true,detail:1});
+    Object.defineProperty(event,'timeStamp',{value:stamp+=200});
+    find(selector).dispatchEvent(event);
+  }
+  tap('#yes');tap('#yes');tap('#yes');
+  find('#yes').focus();pressEnter(true);
+  assert(find('#logForm').dataset.step==='start','repeated taps and held Enter stop on the next question');
+  const locks=win.navigator.locks, request=locks.request;
+  let grant;
+  const delay=(key,options,callback)=>new Promise(resolve=>{grant=()=>resolve(callback({name:key}))});
+  locks.request=delay;
+  if(win.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    win.dispatchEvent(new Event('pagehide'));
+    stamp+=500;
+    find('#reveal').dispatchEvent(new win.PointerEvent('pointerdown',{bubbles:true}));
+    tap('#reveal');tap('#no');
+    assert(!cover.open && !grant,'double tap to reveal cannot save the answer underneath');
+  }
+  find('#no').click();
+  assert(find('#logForm').dataset.step==='start','no thanks before a successful write');
+  win.dispatchEvent(new Event('pagehide'));
+  grant();
+  await enter();
+  assert(find('#entry [data-warning]') && find('#logForm').dataset.step==='start' &&
+    localStorage.getItem('loom.check-ins')===null,'a pending Yes then No cannot save under the cover');
+  locks.request=request;
+  find('#entry .close').click();
+  find('#prev').click(); // A blank past day opens the full editor.
+  find('#log').click();
   find('#period').click();find('#firstDay').click();
   find('[value=Morning]').click();
   find('[value=Nausea]').click();
@@ -103,13 +134,11 @@ window.onload=async()=>{
   assert(find('#delete').textContent==='Confirm delete','fresh Enter works without keyup');
   // A browser can deny a write or grant its lock after the cover has returned.
   const before=localStorage.getItem('loom.check-ins');
-  const locks=win.navigator.locks;
   locks.request=()=>{throw new DOMException('Blocked','SecurityError')};
   find('#delete').click();
   await new Promise(requestAnimationFrame);
   assert(find('#entry [data-warning]') && find('#entry').open,'denied write keeps the draft visible');
-  let grant;
-  locks.request=(key,options,callback)=>new Promise(resolve=>{grant=()=>resolve(callback({name:key}))});
+  locks.request=delay;
   find('#delete').click();
   win.dispatchEvent(new Event('pagehide'));
   grant();

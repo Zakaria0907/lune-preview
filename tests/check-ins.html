@@ -43,6 +43,38 @@ window.onload=async()=>{
   click('#today');
   click('#log');
   assert(find('#logDate').textContent==='Wednesday, April 1, 2026','new month before next timer');
+  const step=()=>find('#logForm').dataset.step;
+  const title=()=>find('#logTitle').textContent;
+  async function finish(button,message='Thank you!'){
+    const closed=confirmWrite(find(button));
+    const deadline=performance.now()+2000;
+    while(find('#entry').open && step()!=='done' && performance.now()<deadline) await new Promise(requestAnimationFrame);
+    assert(find('#entry').open && step()==='done' && title()===message,'show '+message+' before closing');
+    await closed;
+  }
+  const visible=selector=>find(selector).getClientRects().length>0;
+  assert(step()==='period' && title()==='Do you have your period today?' && visible('#yes') && visible('#no') &&
+    visible('#logFeelings') && !visible('#period') && !visible('#feelings') && !visible(save),'blank today asks about bleeding');
+  click('#yes');
+  assert(step()==='start' && title()==='Is this the first day of your period?' && visible('#back') &&
+    !visible('#logFeelings') && !visible('#quickTimes'),'ask about first day');
+  click('#yes');
+  assert(step()==='time' && title()==='When did you first notice your period?' && visible('#skip') &&
+    !visible('#yes') && !visible('#no') && visible('#quickTimes button'),'ask about time');
+  click('#back');assert(step()==='start','back from time');
+  click('#back');assert(step()==='period','back from first day');
+  click('#yes');
+  now='2026-04-02T04:00:08Z';
+  click('#no');
+  assert(find('#no').disabled && find('#entry .sample').textContent && step()==='start','today changed before answer');
+  click('#entry .close');
+  now='2026-04-01T04:00:08Z';click('#today');
+  assert(localStorage.getItem('loom.check-ins')===null,'back and close discard answers');
+  click('#log');
+  await finish('#no','Thank you! Nothing to log.');
+  assert(localStorage.getItem('loom.check-ins')===null && find('#dateInfo').textContent==='No entry','No writes nothing');
+  click('.day[aria-label*="March 31, 2026"]');click('#log');
+  assert(!step() && find('#logDate').textContent==='Tuesday, March 31, 2026','past day opens full editor');
   assert(!find('input:checked') && find(save).disabled,'no default time or empty save');
   find('#logForm').requestSubmit();
   assert(find('#entry').open,'empty submit blocked');
@@ -89,7 +121,7 @@ window.onload=async()=>{
     'handler saves the draft locally to the displayed day without navigating');
   click('#today');
   assert(find('#dateTitle').textContent==='Today, Apr 2' && find('#dateInfo').textContent==='No entry','new day blank');
-  click('.day[aria-label*="April 1, 2026"]');
+  click('.day[aria-label*="March 31, 2026"]');
   click('#log');
   assert(find('#firstDay').checked && find('[value=Night]').checked && !find('#when'),'saved first day');
   click('[value=Night]');
@@ -145,9 +177,29 @@ window.onload=async()=>{
   assert(find('#log').getBoundingClientRect().bottom+6<=viewBottom && find('#summary').getBoundingClientRect().top>=viewBottom,
     'compact view leaves room for the 3px keyboard outline and its 3px offset above the summary');
   // On April 2 the center of the calendar is still in the future.
+  click('.day[aria-label*="April 1, 2026"]');
   click('#prev');click('#selectDays');click('#next');
   assert(find('.day[tabindex="0"]')?.matches(':enabled[aria-current=date]'),'Tab reaches today during selection');
   click('#selectDays');
+  // Start each route on a fresh today, then reopen the saved day in the full editor.
+  for(const [day,answer] of [[2,'#no'],[3,'#skip'],[4,'#quickTimes button[data-time=Morning]']]){
+    now=`2026-04-0${day}T12:00:00Z`;
+    click('#today');click('#log');click('#yes');
+    if(answer!=='#no') click('#yes');
+    await finish(answer);
+    click('#log');
+    assert(!step() && find('#period').checked && find('#firstDay').checked===(answer!=='#no') &&
+      find('[name=noticed]:checked')?.value===(day===4?'Morning':undefined),'saved period details for '+answer);
+    click('#entry .close');
+  }
+  now='2026-04-05T12:00:00Z';
+  click('#today');click('#log');click('#logFeelings');
+  assert(step()==='feelings' && !find('#period').getClientRects().length && find(save).disabled,'feelings only');
+  click('[value=Fatigue]');await confirmWrite(find(save));
+  click('#log');
+  assert(!step() && !find('#period').checked && find('[value=Fatigue]').checked,'feelings save without bleeding');
+  click('#entry .close');
+  click('.day[aria-label*="April 1, 2026"]');
   // April 27 moves from April's last visible row to the first Monday of May's grid.
   async function rollToMay(){
     const wheel=find('#wheel');
@@ -191,7 +243,8 @@ window.onload=async()=>{
   await enter();
   click('#today');
   assert(find('#dateInfo').textContent==='No entry' && !find('[aria-current]').classList.contains('future'),'Paris to London');
-  click('#log');click('#period');
+  click('#log');click('#logFeelings');click('[value=Nausea]');
+  assert(!find(save).disabled,'valid draft before clock rollback');
   now='2026-05-09T20:00:00Z';
   win.dispatchEvent(new Event('pageshow'));
   await enter();
@@ -233,7 +286,7 @@ window.onload=async()=>{
     'midnight while waiting to save keeps the selection and shows a warning');
   assert(find('#mark').textContent==='Mark period' && find(may(10)+'.potential'),'refresh the preview, never auto-confirm');
   click('#selectDays');click(may(10));click('#log');
-  assert(!find('#clearOption').hidden && !find('#period').checked,'manual decision after the day passes');
+  assert(!step() && !find('#clearOption').hidden && !find('#period').checked,'manual decision after the day passes');
   click('[value=None]');click(save);grant();
   win.dispatchEvent(new Event('pagehide'));
   assert(!find('#entry').open && !find('.demo[data-warning]'),'switch immediately after write cannot undo success');
