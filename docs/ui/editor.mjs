@@ -242,7 +242,8 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
       clearTimeout(dismissTimer);
       writes.discard();
     },
-    get open() { return dialog.open; },
+    // A dismissed draft no longer pins the calendar to yesterday at midnight.
+    get open() { return dialog.open && !dialog.inert; },
     get inQuickFlow() { return dialog.open && Boolean(form.dataset.step); },
     get dateAllowsSave() { return asking() ? formDay === records.today : formDay <= records.today; }
   };

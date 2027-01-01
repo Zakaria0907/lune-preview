@@ -35,8 +35,13 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     const dot = win.getComputedStyle(boundary, '::after');
     assert(dot.position === 'static' && parseFloat(dot.height) > 0, 'today dot reserves space below the stacked date');
     click('#today');
+    click('#log');
+    await Promise.all(find('#entry').getAnimations().map(a => a.finished));
+    click('#entry .close');
     now = '2026-04-01T04:00:08Z';
-    click('#today');
+    win.document.body.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
+    await waitFor(() => !find('#entry').open, 'dismissal across midnight');
+    assert(find('#dateTitle').textContent === 'Today, Apr 1', 'midnight during exit advances Today');
     click('#log');
     assert(find('#logDate').textContent === 'Wednesday, April 1, 2026', 'new month before next timer');
     const question = 'Do you have your period today?';
