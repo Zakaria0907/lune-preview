@@ -1,4 +1,4 @@
-import { createFeelingControls } from "./feeling-controls.mjs?v=b25aed93548e";
+import { createFeelingControls } from "./feeling-controls.mjs?v=1e430cc13560";
 import { showWarning } from "./check-in-labels.mjs?v=7ccfa38cfb61";
 
 // Only the handle captures vertical gestures. The body scrolls natively and
@@ -51,7 +51,8 @@ export function createFeelings(form, dismiss, onChange, apply) {
   body.append(...form.childNodes);
   form.classList.remove("sheet");
   form.append(body, card);
-  card.className = "neutral feeling-card";
+  // Keep the neutral hook for cached sheets that supplied the 44px targets.
+  card.className = "button secondary neutral feeling-card";
   card.setAttribute("aria-haspopup", "dialog");
   card.innerHTML = `<span>How are you feeling?</span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`;
   document.body.insertAdjacentHTML("beforeend", `
@@ -66,8 +67,8 @@ export function createFeelings(form, dismiss, onChange, apply) {
         <footer class="sheet-footer">
           <p class="sample" id="feelingsWarning" role="status"></p>
           <div class="form-actions">
-            <button class="neutral wide" id="cancelFeelings" type="button">Cancel</button>
-            <button class="neutral wide" id="applyFeelings" type="submit">Save</button>
+            <button class="button secondary neutral wide" id="cancelFeelings" type="button">Cancel</button>
+            <button class="button neutral wide" id="applyFeelings" type="submit">Save</button>
           </div>
         </footer>
       </form>

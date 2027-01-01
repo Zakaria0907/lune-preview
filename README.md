@@ -29,6 +29,8 @@ Open each page below in its **own fresh browser context** and check for `PASS`. 
 
 ## Where changes belong
 
+See [DESIGN.md](DESIGN.md) for shared styles, component examples and UI verification.
+
 | Under `docs/` | Responsibility |
 | --- | --- |
 | `index.html` | Accessible shell, form policy, guide, dialogs and inline Tabler icons with their MIT notice. |
@@ -40,7 +42,7 @@ Open each page below in its **own fresh browser context** and check for `PASS`. 
 | `ui/feelings.mjs`, `ui/feeling-controls.mjs` | Nested sheet, handle, optional slider and shared choice chips. Save logs just feelings on blank today; Done stages changes for the current draft. |
 | `meowmoji/` | Local artwork. See [sources and unverified redistribution terms](ARTWORK.md). |
 | `ui/dates.mjs`, `ui/day-display.mjs`, `ui/check-in-labels.mjs` | Civil-day arithmetic, calendar rendering and labels. |
-| `styles.css`, `styles/` | Ordered base, calendar, dialogs, responsive overrides and cover rules. |
+| `styles.css`, `styles/` | Ordered base, calendar, dialogs, responsive overrides, feelings sheet and cover rules. |
 | `*.png`, `pearl.webp`, `Inter.woff2`, `Inter-license.txt` | Published artwork, font and license. Keep existing public paths for cached pages. |
 
 ## Changing a published file

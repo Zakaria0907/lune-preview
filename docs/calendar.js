@@ -4,9 +4,9 @@
 (async function startCalendar() {
   const [{ localDay }, { createCalendar }, { createEditor }, { createCover }] = await Promise.all([
     import("./ui/dates.mjs?v=2841524e4e40"),
-    import("./ui/week-calendar.mjs?v=8f6ea9c0f434"),
-    import("./ui/editor.mjs?v=a85a5b69eb8b"),
-    import("./ui/cover.mjs?v=810c500071fd")
+    import("./ui/week-calendar.mjs?v=838a1c204261"),
+    import("./ui/editor.mjs?v=a10db9c3c7ff"),
+    import("./ui/cover.mjs?v=97749e88348b")
   ]);
 
   let today = localDay();
@@ -22,7 +22,10 @@
   const writes = {
     get pending() { return Boolean(pending); },
     interrupt, persist,
-    discard() { pending = null; }
+    discard() {
+      pending?.button?.removeAttribute("aria-busy");
+      pending = null;
+    }
   };
   const editor = createEditor(records, writes, syncDate, dismiss);
   const calendar = createCalendar(records, writes);
@@ -37,7 +40,7 @@
   }
 
   function finish(result) {
-    pending = null;
+    writes.discard();
     const issue = result === true ? null : result;
     if (editor.open) {
       editor.finish(issue);
@@ -45,27 +48,33 @@
     } else calendar.finish(issue);
   }
 
-  async function persist(change) {
+  async function persist(change, button) {
     if (diary.blocked || pending) return;
-    pending = change;
+    const write = { button };
+    pending = write;
+    // Cached components may still pass only the change callback.
+    button?.setAttribute("aria-busy", "true");
     const editing = editor.open;
     // The lock callback runs later. Recheck expiry, date and ownership both
     // before staging and at publication, not just when the user pressed Save.
     function stillActive() {
-      if (pending !== change) return false;
+      if (pending !== write) return false;
       if (cover.expired()) cover.conceal();
       syncDate();
-      if (cover.open || editor.open !== editing) pending = null;
-      return pending === change && (!editing || editor.dateAllowsSave);
+      if (pending === write && (cover.open || editor.open !== editing)) writes.discard();
+      return pending === write && (!editing || editor.dateAllowsSave);
     }
-    const result = await diary.commit(change, stillActive, () => finish(true));
-    if (pending === change) finish(result || "failed");
+    function complete(result) {
+      if (pending === write) finish(result || "failed");
+    }
+    const result = await diary.commit(change, stillActive, () => complete(true));
+    complete(result);
   }
 
   document.getElementById("log").onclick = event => {
     if (pending) return;
     const day = calendar.selectedDay;
-    if (day > today) persist(writer => writer.toggle([day]));
+    if (day > today) persist(writer => writer.toggle([day]), event.currentTarget);
     else editor.edit(day, event);
   };
 

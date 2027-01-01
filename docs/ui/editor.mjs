@@ -1,6 +1,6 @@
 import { fullDate } from "./dates.mjs?v=2841524e4e40";
 import { labels, noticeLabels, showWarning } from "./check-in-labels.mjs?v=7ccfa38cfb61";
-import { createFeelings } from "./feelings.mjs?v=7a38a1b2f8ca";
+import { createFeelings } from "./feelings.mjs?v=9082dc0fd51c";
 
 const questions = {
   period: "Do you have your period today?",
@@ -93,7 +93,7 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
     if (standalone()) {
       const draft = { ...readDraft(), ...answers };
       if (formDay === records.today && records.entries.canSave(formDay, draft)) {
-        writes.persist(writer => writer.save(formDay, draft));
+        writes.persist(writer => writer.save(formDay, draft), byId("applyFeelings"));
       }
     } else {
       // Done edits the existing draft, including a partially answered Yes flow.
@@ -155,6 +155,7 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
 
   function resetDelete() {
     confirmingDelete = confirmingRemoval = false;
+    saveButton.classList.remove("danger");
     saveButton.textContent = "Save check-in";
     deleteButton.textContent = "Delete";
   }
@@ -248,7 +249,7 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
       if (button.dataset.time) draft.noticed = button.dataset.time;
       else if (button.id !== "skip") return;
     } else if (button.id !== "startNo") return;
-    writes.persist(writer => writer.save(formDay, draft));
+    writes.persist(writer => writer.save(formDay, draft), button);
   };
 
   form.onchange = event => {
@@ -276,14 +277,17 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
     if (sheet.open || form.dataset.step || saveButton.disabled || writes.pending) return;
     const draft = readDraft();
     if (removingFeelingsOnly(draft)) {
-      if (confirmingRemoval) return writes.persist(writer => writer.remove(formDay));
+      if (confirmingRemoval) return writes.persist(writer => writer.remove(formDay), saveButton);
       resetDelete();
       confirmingRemoval = true;
+      saveButton.classList.add("danger");
       saveButton.textContent = "Confirm removal";
       return;
     }
     const clear = clearPotential.checked;
-    if (records.entries.canSave(formDay, draft, clear)) writes.persist(writer => writer.save(formDay, draft, clear));
+    if (records.entries.canSave(formDay, draft, clear)) {
+      writes.persist(writer => writer.save(formDay, draft, clear), event.submitter ?? saveButton);
+    }
   };
 
   deleteButton.onclick = () => {
@@ -294,7 +298,7 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
       deleteButton.textContent = "Confirm delete";
       return;
     }
-    writes.persist(writer => writer.remove(formDay));
+    writes.persist(writer => writer.remove(formDay), deleteButton);
   };
 
   function finish(issue) {

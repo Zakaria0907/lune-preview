@@ -45,11 +45,51 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     getDate() { return this.local().getUTCDate() }
   };
 
+  await win.document.fonts.ready;
+  click('#guide');
+  checkActions();
+  click('#done');
+  await waitFor(() => !find('#about').open, 'guide to close');
   await checkGrowingQuestions();
   await checkFullEditor();
   await checkTodayAnswers();
   await checkRollAndSelection();
   await checkHistoricalAnswers();
+
+  function checkNeutral(element, danger = false) {
+    const style = win.getComputedStyle(element);
+    const channels = style.backgroundColor.match(/\d+/g).map(Number);
+    assert(channels.length === 3 && Math.min(...channels) >= 190 && Math.max(...channels) - Math.min(...channels) <= 20 &&
+      style.color === (danger ? 'rgb(148, 32, 61)' : win.getComputedStyle(win.document.body).color), `light neutral fill and dark text: ${element.textContent}`);
+  }
+
+  function checkActions() {
+    const reference = win.getComputedStyle(find('#log'));
+    checkNeutral(find('#today'));
+    for (const button of win.document.querySelectorAll('button:not(.day, #today, #reveal)')) {
+      if (!button.offsetHeight || button.closest('[inert]')) continue;
+      const label = button.textContent.trim();
+      const icons = [...button.querySelectorAll('svg')].filter(icon => icon.getClientRects().length);
+      const name = label || button.getAttribute('aria-label');
+      const style = win.getComputedStyle(button);
+      assert(name && button.offsetHeight === 44, `44px named target: ${name}`);
+      if (!label) {
+        assert(icons.length === 1 && button.offsetWidth === 44 && style.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+          style.borderWidth === '0px' && style.boxShadow === 'none', `free-standing icon: ${name}`);
+      } else if (icons.length) {
+        const range = win.document.createRange();
+        range.selectNodeContents(button);
+        range.setEndBefore(icons[0]);
+        assert(icons.length === 1 && range.toString().trim() === label, `text before icon: ${name}`);
+      }
+      if (label && !button.closest('.answers, #quickTimes')) {
+        if (!button.matches('.quiet')) checkNeutral(button, button.matches('.danger'));
+        for (const key of ['fontSize', 'fontWeight', 'padding', 'gap', 'borderRadius']) {
+          assert(style[key] === reference[key], `consistent ${key}: ${name}`);
+        }
+      }
+    }
+  }
 
   async function finish(button, message = 'Thank you!') {
     await Promise.all([
@@ -85,6 +125,7 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     assert(find('#dateTitle').textContent === 'Today, Apr 1', 'midnight during exit advances Today');
     click('#log');
     assert(find('#logDate').textContent === 'Wednesday, April 1, 2026', 'new month before next timer');
+    checkNeutral(find('.day[aria-pressed=true] .disc'));
     const question = 'Do you have your period today?';
     const entry = find('#entry'), start = find('#startStep'), time = find('#timeStep');
     const top = entry.offsetTop, initial = entry.offsetHeight;
@@ -109,6 +150,8 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     sheet.scrollTop = sheet.scrollHeight;
     assert(card.getBoundingClientRect().top === pinned && card.getBoundingClientRect().bottom <= win.innerHeight &&
       pinned >= sheet.getBoundingClientRect().bottom - 1, 'feelings card stays below the scrolling questions');
+    checkActions();
+    assert(find('#yes span').offsetHeight === 32, 'slim face inside the full answer target');
     const locks = win.navigator.locks, request = locks.request;
     let attempts = 0;
     locks.request = async () => {
@@ -116,7 +159,9 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
       throw new DOMException('Blocked', 'SecurityError');
     };
     click('#skip');
+    assert(find('#skip[aria-busy=true]'), 'Skip is busy while requesting the lock');
     await new Promise(requestAnimationFrame);
+    assert(!find('#skip[aria-busy]'), 'failed save clears Skip busy state');
     click('#no');
     click('#startNo');
     assert(find('#entry [data-warning]') && !find('#quick .answers button:enabled') && find('#skip:enabled') &&
@@ -149,7 +194,11 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     find('#logForm').requestSubmit();
     assert(find('#entry').open, 'empty submit blocked');
     assert(!find('#when') && find('#firstDayOption').hidden && find('#noticed').hidden, 'no daily time question');
+    const track = () => win.getComputedStyle(find('#period + span'), '::after');
+    const off = track().backgroundImage;
     click('#period');
+    assert(off !== 'none' && track().backgroundImage !== 'none' && track().backgroundImage !== off,
+      'period switch shows the thumb in both positions');
     assert(!find('#firstDayOption').hidden && !find('#firstDay').checked && find('#noticed').hidden && !find(save).disabled,
       'ordinary period save needs no first day or time');
     click('#firstDay');
@@ -167,6 +216,9 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     click('[value=Morning]');
     click('[value=Night]');
     assert(!find('[value=Morning]').checked && find('[value=Night]').checked, 'one first-notice time');
+    const selectedTime = find('[value=Night] + span');
+    await Promise.all(selectedTime.getAnimations().map(a => a.finished));
+    checkNeutral(selectedTime);
     // Native submit bypasses all JS submit handlers. Target only a reserved invalid domain.
     const form = find('#logForm');
     const url = win.location.href;
@@ -215,6 +267,7 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     assert(summary.textContent === 'No pain', 'explicit no pain');
     await Promise.all(summary.firstChild.getAnimations().map(a => a.finished));
     click('#selectDays');
+    checkActions();
     assert(!summary.textContent, 'selection clears the live summary immediately');
     const reduced = win.matchMedia('(prefers-reduced-motion: reduce)').matches;
     assert(reduced ? !summary.firstChild : summary.offsetHeight > 0, 'only the empty shape animates out');
@@ -225,10 +278,16 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     assert(!find('#period').checked && !find('#firstDay').checked && !find('[name=noticed]:checked'), 'unmark clears start');
     openFeelings();
     assert(pain() === 'No pain', 'explicit level one reopens');
+    checkActions();
+    assert(find('.chip span').offsetHeight === 44 && find('.slider').offsetHeight === 44, 'chip and slider keep full touch targets');
     click('#clearPain');
     await done();
     const before = snapshot();
+    const saveLeft = find(save).offsetLeft;
     click(save);
+    await Promise.all(find(save).getAnimations().map(a => a.finished));
+    checkActions();
+    assert(find(save).classList.contains('danger') && find(save).offsetLeft === saveLeft, 'confirmation does not move Save');
     assert(find(save).textContent === 'Confirm removal' && snapshot() === before, 'emptying a check-in needs confirmation');
     const repeat = new win.KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
     for (const selector of [save, '#period']) {
@@ -441,11 +500,13 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     assert(find('#mark').textContent === 'Mark days' && find('#dateInfo').textContent === '1 period · 1 potential', 'mixed preview');
     await confirmWrite(find('#mark'));
     assert(find(may(8) + '.period') && find(may(11) + '.potential:not(.period)'), 'one save, separate marks');
+    assert(win.getComputedStyle(find(may(11) + ' .disc')).borderStyle === 'dotted', 'potential mark stays visible');
     click('#selectDays');
     click(may(8));
     click(may(11));
     click(may(12));
     assert(find('#mark').textContent === 'Unmark all', 'any mark switches the action');
+    assert(win.getComputedStyle(find(may(8) + ' .disc')).boxShadow !== 'none', 'selected period has a rim');
     await confirmWrite(find('#mark'));
     assert(!find(may(8) + '.period') && !find('.potential') && find(may(9) + '.period'), 'only selected marks cleared');
     click(may(10));
@@ -459,8 +520,10 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     let grant;
     win.navigator.locks.request = (name, options, callback) => new Promise(resolve => { grant = () => resolve(callback({ name })) });
     click('#mark');
+    assert(find('#mark:enabled[aria-busy=true]'), 'Mark is busy while waiting for a lock');
     now = '2026-05-11T00:01:00Z';
     grant();
+    assert(!find('#mark[aria-busy]'), 'midnight interrupts the pending mark');
     assert(!find('#mark').hidden && find('.day[aria-label*="May 8, 2026"][aria-pressed=true]') &&
       find('.demo[data-warning]') && localStorage.getItem('loom.check-ins') === before,
       'midnight while waiting to save keeps the selection and shows a warning');
@@ -474,9 +537,12 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     setPain(1);
     await done();
     grant = null;
+    find(save).focus();
     click(save);
-    assert(grant, 'save waiting for a lock before dismissal');
+    assert(find(save + ':focus') && win.getComputedStyle(find(save)).opacity === '1', 'pending Save retains full-contrast focus');
+    assert(grant && visible(save) && find(save + ':enabled[aria-busy=true]'), 'Save is busy while waiting for a lock');
     click('#entry .close');
+    assert(!find(save + '[aria-busy]'), 'dismissal clears Save busy state before the lock arrives');
     grant(); // The queued write must already be canceled, even mid-exit.
     grant = null;
     if (win.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -496,8 +562,19 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     assert(pain() === 'Not set', 'reopen without the discarded answer');
     setPain(1);
     await done();
+    find('#logForm').requestSubmit();
+    assert(find(save + '[aria-busy=true]'), 'submit without a submitter marks Save busy');
+    const interrupted = grant;
+    click('#period');
+    assert(!find(save + '[aria-busy]'), 'changing the draft interrupts Save');
+    click('#period');
     click(save);
+    interrupted();
+    await new Promise(requestAnimationFrame);
+    assert(find(save + '[aria-busy=true]') && localStorage.getItem('loom.check-ins') === before,
+      'late lock cannot publish or clear the replacement save');
     grant();
+    assert(!find(save + '[aria-busy]'), 'publication clears Save before the lock settles');
     win.dispatchEvent(new Event('pagehide'));
     assert(!find('#entry').open && !find('.demo[data-warning]'), 'switch immediately after write cannot undo success');
     await enter();

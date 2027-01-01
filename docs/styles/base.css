@@ -6,16 +6,70 @@
 }
 
 :root {
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #252738;
-  background: #f8faff;
+  --canvas: #f8faff;
+  --white: #fff;
   --ink: #262939;
+  --action: #d9dce2;
+  --mist: #ebedf1;
+  --hover: #cdd2da;
+  --pressed: #c2c8d2;
+  --selection-ring: #636d7e;
+  --body-ink: #51576c;
   --muted: #63677c;
   --red: #c8233c;
   --pink: #c02c74;
+  --potential-bg: #fff5fa;
+  --summary-bg: #c4e4ff;
+  --summary-ink: #213954;
+  --danger: #94203d;
+  --warning: #903d2d;
+  --focus: #457fc1;
+  --rule: #646c8c36;
+
+  --text-tiny: .75rem;
+  --text-xs: .8125rem;
+  --text-sm: .875rem;
+  --text-md: .9375rem;
+  --weight-body: 400;
+  --weight-label: 470;
+  --weight-medium: 510;
+  --weight-action: 560;
+  --weight-title: 590;
+  --weight-strong: 650;
+  --tracking: -.015em;
+  --tracking-label: -.012em;
+  --tracking-field: -.02em;
+  --button-text: var(--text-md);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --gap: 6px;
+  --gutter: 10px;
+  --sheet-pad: 30px;
   --tap: 44px;
-  --mist: #e9ebf2;
-  --mist-active: #d9dce5;
+  --icon: 20px;
+  --radius-button: 10px;
+  --pill: 100px;
+  --thin: 1px;
+  --ring: 2px;
+  --focus-width: 3px;
+
+  --disabled: .5;
+  --interaction: 200ms;
+  --enter: 240ms;
+  --expand: 280ms;
+  --ease-out: ease-out;
+  --art-layer: -1;
+  --header-layer: 1;
+
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-weight: var(--weight-body);
+  color: var(--ink);
+  background: var(--canvas);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -31,6 +85,7 @@ body {
 }
 
 button, input { font: inherit; color: inherit; }
+button, input, label { -webkit-tap-highlight-color: transparent; }
 
 button {
   display: inline-flex;
@@ -41,28 +96,59 @@ button {
   cursor: pointer;
   background: none;
   user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: background .2s, box-shadow .2s, transform .2s;
+  transition: background var(--interaction), box-shadow var(--interaction),
+    transform var(--interaction), color var(--interaction);
 }
 
-button:active { transform: scale(.96); }
+:where(button:enabled:not([aria-busy=true])):active { transform: scale(.96); }
 
-button:focus-visible, input:focus-visible + span { outline: 3px solid #457fc1; outline-offset: 3px; }
+button:focus-visible, input:focus-visible + span {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-width);
+}
 
-.neutral {
+button:disabled, input:disabled + span { opacity: var(--disabled); cursor: default; }
+/* Keep the keyboard outline at full contrast while the lock is pending. */
+button[aria-busy=true] {
+  cursor: progress;
+  text-decoration: underline dotted;
+  text-underline-offset: .2em;
+}
+
+/* The older shell can fetch fresh CSS. Map its hooks to the same component. */
+button:where(.button, .neutral, #clearPain, .primary, .guide-link, .action:not(.today-btn), .close, .form-actions button, #quick > button) {
   min-height: var(--tap);
-  background: var(--mist);
+  padding-inline: var(--gutter);
+  gap: var(--gap);
+  border-radius: var(--radius-button);
+  background: var(--action);
   color: var(--ink);
-  font-weight: 560;
-  font-size: .965rem;
-  border-radius: 10px;
-  letter-spacing: -.015em;
+  font-size: var(--button-text);
+  font-weight: var(--weight-action);
+  letter-spacing: var(--tracking);
 }
 
-.neutral[type=submit] { background: var(--mist-active); }
-@media (hover: hover) {
-  .neutral:enabled:hover { filter: brightness(.97); }
+.button { width: fit-content; }
+.button.wide { width: 100%; }
+/* Also outrank cached calendar/dialog ID rules that supplied dark fills. */
+button:is(.secondary, .danger, .neutral:not([type=submit]), #selectDays, #delete) { background: var(--mist); }
+button:is(.danger, #delete) { color: var(--danger); }
+button:where(.quiet, #clearPain, #quick > button:not([class])) { background: none; color: var(--ink); }
+
+button:is(.icon-only, .close, .arrow) {
+  flex: none;
+  width: var(--tap);
+  padding: 0;
+  background: none;
+  color: var(--ink);
 }
+
+@media (hover: hover) {
+  :is(.button, .today-btn, #selectDays, #delete):enabled:not(.icon-only, [aria-busy=true]):hover { background-color: var(--hover); }
+  .button.icon-only:enabled:hover { color: var(--muted); }
+}
+
+:is(.button, .today-btn, #selectDays, #delete):enabled:not(.icon-only, [aria-busy=true]):active { background-color: var(--pressed); }
 
 [hidden] { display: none !important; }
 
@@ -73,8 +159,8 @@ button:focus-visible, input:focus-visible + span { outline: 3px solid #457fc1; o
   stroke-linejoin: round;
   background: none;
   fill: none;
-  width: 20px;
-  height: 20px;
+  width: var(--icon);
+  height: var(--icon);
   flex: none;
 }
 
@@ -82,8 +168,8 @@ button:focus-visible, input:focus-visible + span { outline: 3px solid #457fc1; o
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #f8faff;
-  z-index: -1;
+  background: var(--canvas);
+  z-index: var(--art-layer);
   pointer-events: none;
 }
 
@@ -111,9 +197,9 @@ button:focus-visible, input:focus-visible + span { outline: 3px solid #457fc1; o
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: var(--gutter);
   padding: clamp(20px, 3.8vh, 48px) clamp(26px, 4vw, 90px);
-  z-index: 1;
+  z-index: var(--header-layer);
   pointer-events: none;
 }
 
@@ -128,20 +214,3 @@ button:focus-visible, input:focus-visible + span { outline: 3px solid #457fc1; o
   line-height: 1.18;
   font-weight: 615;
 }
-
-.guide-link, .action, .close, .primary, #delete {
-  background: var(--ink);
-  color: white;
-  border-radius: 10px;
-  font-weight: 560;
-  letter-spacing: -.015em;
-}
-
-.guide-link {
-  font-size: .9375rem;
-  gap: 6px;
-  min-height: 42px;
-  padding: 0 12px;
-}
-
-.guide-link .icon { width: 19px; height: 19px; stroke-width: 1.7; }

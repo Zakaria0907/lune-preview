@@ -86,13 +86,13 @@ export function createCover({ calendar, editor, interrupt, syncDate }) {
   cover.oncancel = event => event.preventDefault();
   reveal.onpointerdown = () => { pressedOnCover = true; };
 
-  function animateEntrance() {
+  function animateEntrance(duration, easing) {
     for (const [selector, x, y, delay] of entrances) {
       for (const block of document.querySelectorAll(selector)) {
         // Let the resting style supply the endpoint, including disabled opacity.
         animations.push(block.animate([
           { opacity: 0, transform: `translate(${x}px,${y}px)` }, {}
-        ], { delay, duration: 240, easing: "ease-out", fill: "backwards" }));
+        ], { delay, duration, easing, fill: "backwards" }));
       }
     }
   }
@@ -105,13 +105,17 @@ export function createCover({ calendar, editor, interrupt, syncDate }) {
       cover.close();
       return;
     }
+    // Motion tokens use ms. Cached stylesheets predate these two properties.
+    const style = getComputedStyle(cover);
+    const duration = parseFloat(style.getPropertyValue("--enter") || "240ms");
+    const easing = style.getPropertyValue("--ease-out").trim() || "ease-out";
     const box = cover.getBoundingClientRect();
     cover.style.setProperty("--x", `${event.detail ? event.clientX - box.left : box.width / 2}px`);
     cover.style.setProperty("--y", `${event.detail ? event.clientY - box.top : box.height / 2}px`);
     cover.classList.add("opening");
     // The trailing edge of the feather must pass even the farthest corner.
-    animations = [cover.animate({ "--radius": ["0%", "108%"] }, { duration: 450, easing: "ease-out", fill: "both" })];
-    if (!editor.open && !guide.open) animateEntrance();
+    animations = [cover.animate({ "--radius": ["0%", "108%"] }, { duration: 450, easing, fill: "both" })];
+    if (!editor.open && !guide.open) animateEntrance(duration, easing);
     animations.at(-1).onfinish = event => {
       if (event.target !== animations?.at(-1)) return;
       if (expired()) return conceal();

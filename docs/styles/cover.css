@@ -1,15 +1,16 @@
+/* Cached dialog rules can still target every modal. Conceal immediately. */
 #cover {
   inset: 0;
   margin: 0;
   border: none;
   border-radius: 0;
+  box-shadow: none;
+  animation: none;
   width: 100%;
   height: 100%;
   max-height: none;
   overflow: hidden;
-  background: #f8faff;
-  box-shadow: none;
-  animation: none;
+  background: var(--canvas, #f8faff);
 }
 
 #cover::backdrop { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -18,7 +19,7 @@
   position: relative;
   isolation: isolate;
   flex-direction: column;
-  gap: min(24px, 3vh);
+  gap: min(var(--space-6), 3vh);
   padding-bottom: 6vh;
   width: 100%;
   height: 100%;
@@ -26,13 +27,12 @@
   outline: none;
 }
 
-#reveal.keyboard:focus-visible { outline: 3px solid var(--ink); outline-offset: -6px; }
+#reveal.keyboard:focus-visible { outline: var(--focus-width) solid var(--ink); outline-offset: calc(-2 * var(--focus-width)); }
 
 .pearl {
   position: absolute;
   inset: 0;
-  z-index: -1;
-  background: #f8faff;
+  z-index: var(--art-layer, -1);
 }
 
 .pearl::before {
