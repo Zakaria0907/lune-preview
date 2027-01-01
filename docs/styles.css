@@ -101,27 +101,41 @@ body:has(dialog[open]){overflow:hidden}
 .demo[data-warning],form .sample[data-warning]{color:#903d2d;font-weight:550}
 .wide{width:100%}
 #logDate{margin:3px 0 24px;font-size:.9375rem}
-#logForm #quick,#logForm[data-step] .period-toggle,
+#quick,#logForm[data-step] .period-toggle,
 #logForm[data-step]:not([data-step=feelings]) :is(#choices,.form-actions),
 #logForm[data-step=feelings] #choices>:not(#feelings),
 #logForm[data-step=period] #back,
 #logForm[data-step]:not([data-step=period]) #logFeelings,
-#logForm[data-step]:not([data-step=time]) :is(#quickTimes,#skip),
-#logForm[data-step=time] :is(#yes,#no){display:none}
-#logForm[data-step] #logTitle{text-wrap:balance;overflow-wrap:anywhere}
+#logForm[data-step]:not([data-step=time]) #skip{display:none}
+#logForm[data-step] #logTitle,#quick h3{text-wrap:balance;overflow-wrap:anywhere;outline:none}
 #logForm[data-step=done] #logDate{margin-bottom:0}
+/* Reserve room below the first question instead of re-centering on each answer. */
+#entry:has(#logForm:is([data-step=period],[data-step=start],[data-step=time])){
+  --top:max(3dvh,env(safe-area-inset-top),calc(50dvh - 18rem));
+  margin-top:var(--top);max-height:calc(100dvh - var(--top) - max(3dvh,env(safe-area-inset-bottom)));
+}
+#logForm:is([data-step=period],[data-step=start],[data-step=time]) .sample:empty{margin:0}
 #logForm:is([data-step=period],[data-step=start],[data-step=time]) #quick,
-#logForm[data-step=time] #quickTimes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#logForm[data-step] #quick{margin-top:24px}
-#logForm[data-step] :where(#quick) button{min-height:46px;border-radius:14px;font-size:.965rem;font-weight:550;letter-spacing:-.02em;color:#42475d;overflow-wrap:anywhere}
-#logForm[data-step] :is(#yes,#no){min-height:64px;gap:8px;font-size:1.125rem;font-weight:600}
-#logForm[data-step] #yes{background:#d3f3e3;color:#17553e}
-#logForm[data-step] #no{background:#ffe0e3;color:#862d40}
-#logForm[data-step] #quick .icon{width:24px;height:24px;stroke-width:2.3}
-#logForm[data-step] :is(#logFeelings,#quickTimes),#logForm[data-step=start] #back{grid-column:1/-1}
-#logForm[data-step] #quickTimes button{min-height:56px;background:#ffffffcf;box-shadow:0 0 0 1px #6d71941e;color:var(--ink);font-size:clamp(.8125rem,3.6vw,.9375rem)}
+#quick .answers,#quickTimes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
+#quick>div,#logFeelings,#logForm[data-step=start] #back{grid-column:1/-1}
+#quick .step{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease-out}
+#quick .step:not([inert]){grid-template-rows:1fr}
+/* Clip only the revealing content, leaving room for the keyboard focus ring. */
+#quick .step>div{min-height:0;overflow:clip;margin-inline:-6px;padding-inline:6px}
+#quick h3{margin:14px 0 6px;font-size:1.25rem;line-height:1.22;letter-spacing:-.04em;font-weight:590}
+#quick .answers,#quickTimes{padding-bottom:6px}
+#quick button{min-height:44px;border-radius:14px;font-size:.965rem;font-weight:550;letter-spacing:-.02em;color:#42475d;overflow-wrap:anywhere}
+#quick .answers span{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:32px;border-radius:10px;font-size:1.0625rem;font-weight:600;transition:background .2s,box-shadow .2s}
+#quick .answers .icon{stroke-width:2.3}
+#quick .answers button:first-child span{background:#d3f3e3;color:#17553e}
+#quick .answers button:last-child span{background:#ffe0e3;color:#862d40}
+#quick .answers:has([aria-pressed=true]) button{opacity:1;transform:none}
+#quick .answers button[aria-pressed=true] span{background:#bdebd3;box-shadow:inset 0 0 0 2px #35805e}
+#quick .answers [aria-pressed=true]+button span{background:#ebedf2;color:var(--muted)}
+#quickTimes{row-gap:10px;padding-top:6px}
+#quickTimes button{min-height:56px;background:#ffffffcf;box-shadow:0 0 0 1px #6d71941e;color:var(--ink);font-size:clamp(.8125rem,3.6vw,.9375rem)}
 @media (hover:hover){
-  #logForm[data-step] #quick button:hover{box-shadow:inset 0 0 0 2px currentColor}
+  #quick>button:enabled:hover,#quickTimes button:enabled:hover,#quick .answers button:enabled:hover span{box-shadow:inset 0 0 0 2px currentColor}
 }
 .guide-list{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px;font-size:.89rem;line-height:1.42;letter-spacing:-.012em;color:#51576c}
 .guide-list li{display:grid;grid-template-columns:28px 1fr;gap:10px}
@@ -219,6 +233,8 @@ legend{font-weight:545;font-size:.965rem;letter-spacing:-.02em;padding:0;margin-
 @media(max-height:720px){
   #entry .sheet{padding-block:16px}
   #logDate{margin-bottom:8px}
+  #quick h3{margin-top:6px;font-size:1.125rem}
+  #quickTimes button{min-height:46px}
   #choices{gap:10px;margin-top:10px}
   legend{margin-bottom:6px}
   #entry .sample,.form-actions{margin:14px 0 0}

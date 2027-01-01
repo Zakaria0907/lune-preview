@@ -53,20 +53,43 @@ window.onload=async()=>{
     await closed;
   }
   const visible=selector=>find(selector).getClientRects().length>0;
-  assert(step()==='period' && title()==='Do you have your period today?' && visible('#yes') && visible('#no') &&
+  const question='Do you have your period today?';
+  const entry=find('#entry'), start=find('#startStep'), time=find('#timeStep');
+  const top=entry.offsetTop, initial=entry.offsetHeight;
+  assert(step()==='period' && title()===question && visible('#yes') && visible('#no') && start.inert && time.inert &&
     visible('#logFeelings') && !visible('#period') && !visible('#feelings') && !visible(save),'blank today asks about bleeding');
   click('#yes');
-  assert(step()==='start' && title()==='Is this the first day of your period?' && visible('#back') &&
-    !visible('#logFeelings') && !visible('#quickTimes'),'ask about first day');
-  click('#yes');
-  assert(step()==='time' && title()==='When did you first notice your period?' && visible('#skip') &&
-    !visible('#yes') && !visible('#no') && visible('#quickTimes button'),'ask about time');
-  click('#back');assert(step()==='start','back from time');
-  click('#back');assert(step()==='period','back from first day');
+  await Promise.all(start.getAnimations().map(a=>a.finished));
+  const expanded=entry.offsetHeight;
+  assert(step()==='start' && title()===question && !start.inert && time.inert && visible('#back') && !visible('#logFeelings') &&
+    find('#startTitle:focus')?.textContent==='Is this the first day of your period?' &&
+    find('#yes:disabled[aria-pressed=true]') && find('#no:disabled'),'ask about first day below the locked answer');
+  assert(entry.offsetTop===top && expanded>initial,'first day grows the card down');
+  click('#startYes');
+  await Promise.all(time.getAnimations().map(a=>a.finished));
+  assert(step()==='time' && title()===question && !start.inert && !time.inert && visible('#skip') && visible('#quickTimes button') &&
+    find('#timeTitle:focus')?.textContent==='When did you first notice your period?' &&
+    find('#startYes:disabled[aria-pressed=true]') && find('#startNo:disabled'),'ask about time below the locked answers');
+  assert(entry.offsetTop===top && entry.offsetHeight>expanded,'time grows the card down again');
+  const locks=win.navigator.locks, request=locks.request;
+  let attempts=0;
+  locks.request=async()=>{attempts++;throw new DOMException('Blocked','SecurityError')};
+  click('#skip');
+  await new Promise(requestAnimationFrame);
+  click('#no');click('#startNo');
+  assert(step()==='time' && find('#entry [data-warning]') && !find('#quick .answers button:enabled') && find('#skip:enabled') &&
+    attempts===1 && localStorage.getItem('loom.check-ins')===null,'failed save leaves earlier answers locked and time retryable');
+  locks.request=request;
+  click('#back');
+  assert(step()==='start' && time.inert && !start.inert && find('#yes:disabled[aria-pressed=true]') &&
+    find('#startYes:enabled:not([aria-pressed=true])') && find('#startNo:enabled'),'back from time resets only first day');
+  click('#back');
+  assert(step()==='period' && start.inert && time.inert && find('#yes:enabled:not([aria-pressed=true])') &&
+    find('#no:enabled') && visible('#logFeelings'),'back from first day resets bleeding');
   click('#yes');
   now='2026-04-02T04:00:08Z';
-  click('#no');
-  assert(find('#no').disabled && find('#entry .sample').textContent && step()==='start','today changed before answer');
+  click('#startNo');
+  assert(find('#startNo').disabled && find('#entry .sample').textContent && step()==='start','today changed before answer');
   click('#entry .close');
   now='2026-04-01T04:00:08Z';click('#today');
   assert(localStorage.getItem('loom.check-ins')===null,'back and close discard answers');
@@ -182,13 +205,13 @@ window.onload=async()=>{
   assert(find('.day[tabindex="0"]')?.matches(':enabled[aria-current=date]'),'Tab reaches today during selection');
   click('#selectDays');
   // Start each route on a fresh today, then reopen the saved day in the full editor.
-  for(const [day,answer] of [[2,'#no'],[3,'#skip'],[4,'#quickTimes button[data-time=Morning]']]){
+  for(const [day,answer] of [[2,'#startNo'],[3,'#skip'],[4,'#quickTimes button[data-time=Morning]']]){
     now=`2026-04-0${day}T12:00:00Z`;
     click('#today');click('#log');click('#yes');
-    if(answer!=='#no') click('#yes');
+    if(answer!=='#startNo') click('#startYes');
     await finish(answer);
     click('#log');
-    assert(!step() && find('#period').checked && find('#firstDay').checked===(answer!=='#no') &&
+    assert(!step() && find('#period').checked && find('#firstDay').checked===(answer!=='#startNo') &&
       find('[name=noticed]:checked')?.value===(day===4?'Morning':undefined),'saved period details for '+answer);
     click('#entry .close');
   }

@@ -442,12 +442,27 @@ const questions={
 };
 const asking=()=>["period","start","time"].includes(logForm.dataset.step);
 let dismissTimer, lastTap;
+function updateQuestions(){
+  const {step}=logForm.dataset;
+  $("startStep").inert=step==="period";
+  $("timeStep").inert=step!=="time";
+  for(const button of $("quick").querySelectorAll("button")){
+    const row=button.closest(".answers");
+    button.disabled=formDay!==today || !!row && row.id!==step+"Answers";
+  }
+  for(const [id,answered] of [["yes",step!=="period"],["startYes",step==="time"]]){
+    if(answered) $(id).setAttribute("aria-pressed","true");
+    else $(id).removeAttribute("aria-pressed");
+  }
+}
 function showStep(step,title=questions[step]){
   problem=null;
   notice(sample,null);
   logForm.dataset.step=step;
-  $("logTitle").textContent=title;
-  if($("entry").open) $("logTitle").focus();
+  if(asking()) updateQuestions();
+  const heading=step==="start" || step==="time" ? $(step+"Title") : $("logTitle");
+  heading.textContent=title;
+  if($("entry").open) heading.focus();
 }
 function thankYou(message){
   showStep("done",message);
@@ -468,7 +483,7 @@ logForm.addEventListener("click",e=>{
 },true);
 $("quick").onclick=e=>{
   const button=e.target.closest("button");
-  if(!button || !asking() || formDay!==today) return;
+  if(!button || button.disabled || !asking() || formDay!==today) return;
   const {step}=logForm.dataset;
   if(button.id==="back"){
     interrupt();
@@ -481,13 +496,13 @@ $("quick").onclick=e=>{
     if(button.id==="logFeelings") showStep("feelings");
     return;
   }
-  if(step==="start" && button.id==="yes") return showStep("time");
+  if(step==="start" && button.id==="startYes") return showStep("time");
   const entry={...draft(),period:true};
   if(step==="time"){
     entry.firstDay=true;
     if(button.dataset.time) entry.noticed=button.dataset.time;
     else if(button.id!=="skip") return;
-  }else if(button.id!=="no") return;
+  }else if(button.id!=="startNo") return;
   persist(next=>next.save(formDay,entry));
 };
 function openEntry(event){
@@ -564,7 +579,7 @@ function updateSave(){
   $("logForm").querySelector("[type=submit]").disabled=!!blocked || !entries.canSave(formDay,draft(),$("clearPotential").checked);
   notice(sample,problem);
   const changed=asking() && formDay!==today;
-  for(const button of $("quick").querySelectorAll("button")) button.disabled=changed;
+  if(asking()) updateQuestions();
   if(changed) sample.textContent="The date changed. Close and choose the day again.";
   else if(future) sample.textContent="This date is now in the future. You can’t save it yet.";
 }
