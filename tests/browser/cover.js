@@ -90,11 +90,13 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
   find('#log').click();
   stamp += 500;
   tap('#logFeelings');
-  for (const type of ['pointerdown', 'touchstart', 'pointerup']) {
-    const event = new win.PointerEvent(type, { bubbles: true, cancelable: true });
-    Object.defineProperty(event, 'timeStamp', { value: stamp + 100 });
-    assert(!find('#painLevel').dispatchEvent(event), 'second tap over the slider blocked before ' + type);
+  for (const [type, elapsed] of [['pointerdown', 200], ['touchstart', 200], ['pointerup', 200],
+    ['pointerdown', 400], ['pointerup', 820], ['click', 820]]) {
+    const event = new win.PointerEvent(type, { bubbles: true, cancelable: true, detail: type === 'click' ? 1 : 0 });
+    Object.defineProperty(event, 'timeStamp', { value: stamp + elapsed });
+    assert(!find('#painLevel').dispatchEvent(event), 'repeated taps over the slider blocked before ' + type);
   }
+  stamp += 820;
   assert(find('#painValue').textContent === 'Not set', 'opening the sheet cannot select a pain level');
   find('#painLevel').focus();
   pressEnter();

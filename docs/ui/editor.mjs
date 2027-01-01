@@ -215,6 +215,8 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
     if (event.target.id !== "painLevel") return;
     if (event.type === "pointerdown") blockedPress = repeatsTap(event);
     if (!blockedPress) return;
+    // Touch can end without a click; a held mouse can click much later.
+    if (event.type !== "touchstart") lastTap = event;
     event.preventDefault();
     event.stopImmediatePropagation();
   }
