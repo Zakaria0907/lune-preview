@@ -1,4 +1,4 @@
-runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
+runFixture(async ({ win, find, click, pageMonth, closeEntry, enter, reopen }) => {
   await enter();
   const save = '#logForm [type=submit]';
   const visible = selector => find(selector).getClientRects().length > 0;
@@ -372,10 +372,12 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     await confirmWrite(find('#delete'));
     assert(find('#dateInfo').textContent === 'No entry', 'confirmed deletion');
     // March's final row is at the top after editing March 31.
-    click('#next');
-    click('#prev');
+    pageMonth('PageDown');
+    pageMonth('PageUp');
     click('#selectDays');
-    click('#next');
+    const wheel = find('#wheel');
+    wheel.scrollTop += find('.day[aria-label*="April 1, 2026"]').getBoundingClientRect().top - wheel.getBoundingClientRect().top;
+    await waitFor(() => find('#month').textContent === 'April 2026', 'April at top while picking');
     assert(find('.day[tabindex="0"]')?.matches(':enabled[aria-current=date]'), 'Tab reaches today during selection');
     click('#selectDays');
   }
@@ -459,7 +461,13 @@ runFixture(async ({ win, find, click, closeEntry, enter, reopen }) => {
     assert(!find('.demo').textContent && !find('#entry .sample').textContent, 'status slots start empty');
     click('.day[aria-label*="May 7, 2026"]');
     click('.day[aria-label*="May 9, 2026"]');
-    click('#prev');
+    // Let WebKit finish scrolling the newly focused day before the next input.
+    await new Promise(requestAnimationFrame);
+    // Scroll back from May to April's last row and four more weeks.
+    const wheel = find('#wheel');
+    const april = find('.day[aria-label*="April 30, 2026"]').getBoundingClientRect();
+    wheel.scrollTop += april.top - wheel.getBoundingClientRect().top - 4 * april.height;
+    await waitFor(() => find('#month').textContent === 'April 2026', 'scroll back to April with picks');
     await rollToMay();
     assert(find('.day[aria-label*="May 7, 2026"][aria-pressed=true]') &&
       find('.day[aria-label*="May 9, 2026"][aria-pressed=true]') &&

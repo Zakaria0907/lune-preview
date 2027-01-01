@@ -1,4 +1,4 @@
-runFixture(async ({ win, find, closeEntry, enter }) => {
+runFixture(async ({ win, find, pageMonth, closeEntry, enter }) => {
   const cover = find('#cover');
   let now = win.Date.now();
   win.Date.now = () => now;
@@ -123,7 +123,7 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
     'canceling the sheet clears the pending write before the lock arrives');
   await closeEntry();
   locks.request = request;
-  find('#prev').click(); // A blank past day opens the full editor.
+  pageMonth('PageUp'); // A blank past day opens the full editor.
   find('#log').click();
   find('#period').click();
   find('#firstDay').click();

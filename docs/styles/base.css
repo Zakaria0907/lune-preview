@@ -135,7 +135,7 @@ button:is(.secondary, .danger, .neutral:not([type=submit]), #selectDays, #delete
 button:is(.danger, #delete) { color: var(--danger); }
 button:where(.quiet, #clearPain, #quick > button:not([class])) { background: none; color: var(--ink); }
 
-button:is(.icon-only, .close, .arrow) {
+button:is(.icon-only, .close) {
   flex: none;
   width: var(--tap);
   padding: 0;

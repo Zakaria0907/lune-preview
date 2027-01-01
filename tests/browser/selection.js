@@ -1,8 +1,9 @@
-runFixture(async ({ win, find, closeEntry, enter }) => {
+runFixture(async ({ win, find, pageMonth, closeEntry, enter }) => {
   const doc = win.document;
   await enter();
+  let today = [2027, 1, 14, 12];
   doc.defaultView.Date = class extends Date {
-    constructor(...args) { super(...(args.length ? args : [2025, 0, 22, 12])) }
+    constructor(...args) { super(...(args.length ? args : today)) }
   };
   doc.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
   const start = Date.UTC(2024, 11, 1) / 86400000;
@@ -39,8 +40,20 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
     await closeEntry();
   }
   await doc.fonts.ready;
-  find('#prev').click(); // All dates in the previous month are eligible.
   const wheel = find('#wheel');
+  assert(find('.toolbar > #today:only-of-type'), 'Today is the only toolbar button');
+  const bounds = wheel.getBoundingClientRect();
+  const cell = date => find(`.day[aria-label*="${date}, 2027"]`).getBoundingClientRect();
+  const sunday = cell('February 28'), monday = cell('March 1');
+  assert(monday.top - sunday.bottom >= 14 && !doc.elementFromPoint(bounds.left + bounds.width / 2,
+    (sunday.bottom + monday.top) / 2).closest('button'), 'visible empty gap even between complete weeks');
+  // Four February rows, five March rows and the first row of April.
+  assert(Math.abs(cell('February 1').top - bounds.top) < 1 && Math.abs(cell('April 1').bottom - bounds.bottom) < 1,
+    'ten full rows at 390×844');
+
+  today = [2025, 0, 22, 12];
+  doc.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  pageMonth('PageUp'); // All dates in the previous month are eligible.
   const month = () => find('#month').textContent;
   assert(month() === 'December 2024', 'previous month');
   const gap = rect(32).top - rect(31).bottom;
@@ -121,7 +134,7 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
   assert(find('#period').checked, 'cross-year paint marks the period');
   await verifyFeelings(yearEnd, 'No pain');
   // From Jan 19, hold at the top edge until Dec 15 scrolls under the pointer.
-  find('#next').click();
+  pageMonth('PageDown');
   assert(month() === 'January 2025', 'January at top');
   pointer('pointerdown', 50);
   await hold();
@@ -140,8 +153,8 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
   assert(month() === 'December 2024', 'heading tracks top row, not center week');
   find('#selectDays').click();
   assert(!day(15).matches('.period') && !day(50).matches('.period'), 'edge drag can be cancelled');
-  find('#next').click();
-  find('#next').click();
+  pageMonth('PageDown');
+  pageMonth('PageDown');
   assert(month() === 'February 2025', 'navigate from top month');
   const future = 63; // Feb 1
   assert(!day(future).disabled, 'future can be selected for a potential mark');

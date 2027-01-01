@@ -11,6 +11,9 @@ export function createCalendar(records, writes) {
   const wheel = document.getElementById("wheel");
   const days = document.getElementById("days");
   const today = document.getElementById("today");
+  // Cached markup still groups Today with the old month controls.
+  today.closest(".nav")?.replaceWith(today);
+  document.querySelector('use[href="#upIcon"]')?.closest("li").remove();
   wheel.closest(".calendar-layout").classList.add("months");
   const mark = document.getElementById("mark");
   const selectDays = document.getElementById("selectDays");
@@ -261,10 +264,8 @@ export function createCalendar(records, writes) {
   function moveMonth(offset) {
     const target = monthStart(visibleMonth, offset);
     const day = Math.min(target + selectedDay - monthStart(selectedDay), monthStart(target, 1) - 1);
-    if (!pickedDays) {
-      writes.interrupt();
-      selectedDay = day;
-    }
+    writes.interrupt();
+    selectedDay = day;
     redraw(firstWeekFor(day));
     return day;
   }
@@ -277,8 +278,6 @@ export function createCalendar(records, writes) {
     }
     rollToToday();
   };
-  document.getElementById("prev").onclick = () => moveMonth(-1);
-  document.getElementById("next").onclick = () => moveMonth(1);
 
   days.addEventListener("click", event => {
     const day = dayFrom(event.target);
