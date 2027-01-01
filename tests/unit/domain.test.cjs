@@ -49,8 +49,8 @@ test("invalid edits and invalid selections cannot erase or partially write", () 
   const diary = checkIns(tabStore(), () => jan1);
   assert.ok(diary.save(jan1, current));
   assert.equal(diary.save(jan1, { period: true, time: null, moods: [], pain: null }), false);
-  for (const patch of [null, empty, { period: 1 }, { time: "Night" }, { pain: ["None"] }, { pain: "High" },
-    { moods: "Low" }, { moods: ["Low", "Low"] }, { moods: ["Low", "Irritable", "Anxious"] },
+  for (const patch of [null, empty, { period: 1 }, { time: "Night" }, { pain: ["None"] }, { pain: "High" }, { pain: 1 },
+    { moods: "Low" }, { moods: ["Happy", "Happy"] }, { moods: ["Low", "Irritable", "Anxious"] },
     { symptoms: "Fatigue" }, { symptoms: null }, { symptoms: ["Low"] }, { symptoms: ["Nausea", "Nausea"] },
     { symptoms: Array(1) }, { symptoms: [...current.symptoms, "Fatigue"] },
     { moods: ["Mild"] }, { moods: Array(1) }, { extra: true }, { potential: true }]) {

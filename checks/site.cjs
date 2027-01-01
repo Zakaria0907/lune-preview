@@ -53,6 +53,9 @@ for (const file of reachable) {
   // Classic defer scripts must still parse in an older, cached index.html.
   if (extension === ".js") new Script(source, { filename: file });
   if (extension === ".mjs") execFileSync(process.execPath, ["--check", join("docs", file)]);
+  if (extension === ".mjs") {
+    for (const [, image] of source.matchAll(/"(meowmoji\/[\w-]+\.webp)"/g)) reachable.add(image);
+  }
   for (const [, url] of source.matchAll(references[extension])) {
     const [path] = url.split("?");
     const target = join(dirname(file), path);

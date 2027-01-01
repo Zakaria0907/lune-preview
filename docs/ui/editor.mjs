@@ -1,22 +1,21 @@
 import { fullDate } from "./dates.mjs?v=2841524e4e40";
-import { labels, noticeLabels, painLabel, showWarning } from "./check-in-labels.mjs?v=f77fddbc9f60";
+import { labels, noticeLabels, showWarning } from "./check-in-labels.mjs?v=7ccfa38cfb61";
+import { createFeelings } from "./feelings.mjs?v=7a38a1b2f8ca";
 
 const questions = {
   period: "Do you have your period today?",
   start: "Is this the first day of your period?",
-  time: "When did you first notice your period?",
-  feelings: "How are you feeling?"
+  time: "When did you first notice your period?"
 };
 
 // Include retired choices only when saved on this date. IDs come from the
 // validated model, never from arbitrary user text.
 function options(name, choices, saved) {
   const captions = name === "noticed" ? noticeLabels : labels;
-  const answers = Array.isArray(saved) ? saved : saved ? [saved] : [];
+  const answers = saved ? [saved] : [];
   return [...new Set([...choices, ...answers])].map(value => {
-    const aria = name === "pain" ? `aria-label="${painLabel(value)}"` : "";
     const checked = answers.includes(value) ? "checked" : "";
-    return `<label><input type="checkbox" name="${name}" value="${value}" ${aria} ${checked}><span>${captions[value]}</span></label>`;
+    return `<label><input type="checkbox" name="${name}" value="${value}" ${checked}><span>${captions[value]}</span></label>`;
   }).join("");
 }
 
@@ -27,18 +26,7 @@ function choiceFields(entries, previous) {
     </fieldset>
     ${previous?.time ? `<fieldset id="when"><legend>Previous time of day <small>Optional</small></legend>
       <div class="options">${options("when", entries.times, previous.time)}</div>
-    </fieldset>` : ""}
-    <div id="feelings" role="group" aria-label="${questions.feelings}">
-      <fieldset><legend>Mood <small>Up to ${entries.maxMoods}</small></legend>
-        <div class="options">${options("mood", entries.moods, previous?.moods)}</div>
-      </fieldset>
-      <fieldset><legend>Pain <small>Pick one or skip</small></legend>
-        <div class="options">${options("pain", entries.pains, previous?.pain)}</div>
-      </fieldset>
-      <fieldset><legend>Symptoms <small>Any that apply</small></legend>
-        <div class="options">${options("symptom", entries.symptoms, previous?.symptoms)}</div>
-      </fieldset>
-    </div>`;
+    </fieldset>` : ""}`;
 }
 
 // A cached calendar entry may load the new module without a dismissal handler.
@@ -53,7 +41,12 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
   const clearPotential = byId("clearPotential");
   const firstDay = byId("firstDay");
   const quick = byId("quick");
-  let formDay, problem, confirmingDelete, dismissTimer, lastTap;
+  const saveButton = form.querySelector("[type=submit]");
+  const sheet = createFeelings(form, dismiss, () => {
+    writes.interrupt();
+    refresh();
+  }, applyFeelings);
+  let formDay, problem, confirmingDelete, confirmingRemoval, dismissTimer, lastTap, feelings;
 
   // The form stays attached to the displayed date when the local clock changes.
   const asking = () => ["period", "start", "time"].includes(form.dataset.step);
@@ -61,8 +54,7 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
   function readDraft() {
     const answers = new FormData(form);
     const draft = {
-      time: answers.get("when"), period: answers.has("period"), moods: answers.getAll("mood"),
-      pain: answers.get("pain"), symptoms: answers.getAll("symptom")
+      time: answers.get("when"), period: answers.has("period"), ...feelings
     };
     if (draft.period && answers.has("firstDay")) {
       draft.firstDay = true;
@@ -71,10 +63,45 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
     return draft;
   }
 
-  function limitMoods() {
-    const group = byId("feelings");
-    const atLimit = group.querySelectorAll("[name=mood]:checked").length >= records.entries.maxMoods;
-    for (const mood of group.querySelectorAll("[name=mood]")) mood.disabled = atLimit && !mood.checked;
+  // Never use the last-answer shortcut to erase a mark or a previous time,
+  // even if that control has been switched off in the current draft.
+  function removingFeelingsOnly(draft) {
+    if (draft.period || draft.time || draft.pain || draft.moods.length || draft.symptoms.length) return false;
+    const saved = records.entries.get(formDay);
+    return saved && !saved.period && !saved.potential && !saved.time;
+  }
+
+  const standalone = () => form.dataset.step === "period";
+  sheet.card.onclick = () => {
+    if (writes.pending || sheet.open || form.dataset.step === "done") return;
+    resetDelete();
+    sheet.show(records.entries, feelings, byId("logDate").textContent, standalone());
+    refresh();
+  };
+  sheet.card.onkeydown = event => {
+    if (event.repeat && event.key === "Enter") event.preventDefault();
+  };
+
+  function applyFeelings(answers) {
+    if (!answers) {
+      writes.discard();
+      sheet.close();
+      return;
+    }
+    if (writes.pending) return;
+    syncDate();
+    if (standalone()) {
+      const draft = { ...readDraft(), ...answers };
+      if (formDay === records.today && records.entries.canSave(formDay, draft)) {
+        writes.persist(writer => writer.save(formDay, draft));
+      }
+    } else {
+      // Done edits the existing draft, including a partially answered Yes flow.
+      // Only the parent editor's normal completion action can publish it.
+      feelings = answers;
+      sheet.close();
+      refresh();
+    }
   }
 
   function updateQuestions() {
@@ -113,17 +140,22 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
     noticed.hidden = noticed.disabled = !period.checked || !firstDay.checked;
     const future = formDay > records.today;
     deleteButton.disabled = !!records.blocked || future;
-    form.querySelector("[type=submit]").disabled = !!records.blocked ||
-      !records.entries.canSave(formDay, readDraft(), clearPotential.checked);
+    const draft = readDraft();
+    saveButton.disabled = !!records.blocked || future ||
+      !(records.entries.canSave(formDay, draft, clearPotential.checked) || removingFeelingsOnly(draft));
     showWarning(warning, problem);
     const changed = asking() && formDay !== records.today;
     if (asking()) updateQuestions();
-    if (changed) warning.textContent = "The date changed. Close and choose the day again.";
-    else if (future) warning.textContent = "This date is now in the future. You can’t save it yet.";
+    const message = changed ? "The date changed. Close and choose the day again." :
+      future ? "This date is now in the future. You can’t save it yet." : "";
+    if (message) warning.textContent = message;
+    if (sheet.open) sheet.refresh(answers => !records.blocked && !message &&
+      (!standalone() || records.entries.canSave(formDay, { ...draft, ...answers })), problem, message);
   }
 
   function resetDelete() {
-    confirmingDelete = false;
+    confirmingDelete = confirmingRemoval = false;
+    saveButton.textContent = "Save check-in";
     deleteButton.textContent = "Delete";
   }
 
@@ -146,7 +178,8 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
     byId("clearOption").hidden = !previous?.potential;
     clearPotential.checked = false;
     byId("choices").innerHTML = choiceFields(records.entries, previous);
-    limitMoods();
+    feelings = { moods: previous?.moods ?? [], symptoms: previous?.symptoms ?? [], pain: previous?.pain ?? null };
+    form.querySelector(".sheet").scrollTop = 0;
     refresh();
     dialog.showModal();
   }
@@ -157,15 +190,39 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
     lastTap = event.detail ? event : null;
   }
 
-  form.addEventListener("click", event => {
-    if (!form.dataset.step || !event.detail) return;
-    if (lastTap && event.timeStamp - lastTap.timeStamp < 350 &&
-      Math.hypot(event.clientX - lastTap.clientX, event.clientY - lastTap.clientY) < 36) {
+  function repeatsTap(event) {
+    return lastTap && event.timeStamp - lastTap.timeStamp < 350 &&
+      Math.hypot(event.clientX - lastTap.clientX, event.clientY - lastTap.clientY) < 36;
+  }
+
+  function guardBurst(event) {
+    if (!event.detail) return;
+    if (repeatsTap(event)) {
       event.preventDefault();
       event.stopImmediatePropagation();
       rememberTap(event);
-    } else lastTap = asking() ? event : null;
-  }, true);
+    } else if (event.target.closest("button") || event.target === event.currentTarget) rememberTap(event);
+    else lastTap = null; // Repeated chip taps are intentional toggles.
+  }
+  dialog.addEventListener("click", guardBurst, true);
+  const sheetDialog = byId("feelings");
+  sheetDialog.addEventListener("click", guardBurst, true);
+
+  // A native range acts on touchstart or mousedown, before a click can be
+  // blocked. Suppress the entire second press, including the minimum-stop tap.
+  let blockedPress;
+  function guardSlider(event) {
+    if (event.target.id !== "painLevel") return;
+    if (event.type === "pointerdown") blockedPress = repeatsTap(event);
+    if (!blockedPress) return;
+    // Touch can end without a click; a held mouse can click much later.
+    if (event.type !== "touchstart") lastTap = event;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+  for (const type of ["pointerdown", "touchstart", "pointerup"]) {
+    sheetDialog.addEventListener(type, guardSlider, true);
+  }
 
   byId("quickTimes").innerHTML = records.entries.noticeTimes.map(value =>
     `<button type="button" data-time="${value}">${noticeLabels[value]}</button>`).join("");
@@ -182,7 +239,6 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
     if (step === "period") {
       if (button.id === "no") thankYou("Thank you! Nothing to log.");
       if (button.id === "yes") showStep("start");
-      if (button.id === "logFeelings") showStep("feelings");
       return;
     }
     if (step === "start" && button.id === "startYes") return showStep("time");
@@ -199,10 +255,9 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
     writes.interrupt();
     resetDelete();
     const input = event.target;
-    if (input.name === "mood") limitMoods();
     if (input.name === "period" && input.checked) clearPotential.checked = false;
     if (input.name === "clearPotential" && input.checked) period.checked = false;
-    if (["pain", "when", "noticed"].includes(input.name) && input.checked) {
+    if (["when", "noticed"].includes(input.name) && input.checked) {
       for (const choice of form.querySelectorAll(`[name=${input.name}]`)) {
         if (choice !== input) choice.checked = false;
       }
@@ -210,11 +265,23 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
     refresh();
   };
 
+  // Enter on a checkbox can also submit the form implicitly.
+  form.onkeydown = event => {
+    if (event.repeat && event.key === "Enter") event.preventDefault();
+  };
+
   form.onsubmit = event => {
     event.preventDefault();
     syncDate();
-    if (asking() || form.dataset.step === "done") return;
+    if (sheet.open || form.dataset.step || saveButton.disabled || writes.pending) return;
     const draft = readDraft();
+    if (removingFeelingsOnly(draft)) {
+      if (confirmingRemoval) return writes.persist(writer => writer.remove(formDay));
+      resetDelete();
+      confirmingRemoval = true;
+      saveButton.textContent = "Confirm removal";
+      return;
+    }
     const clear = clearPotential.checked;
     if (records.entries.canSave(formDay, draft, clear)) writes.persist(writer => writer.save(formDay, draft, clear));
   };
@@ -222,6 +289,7 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
   deleteButton.onclick = () => {
     if (!confirmingDelete) {
       writes.interrupt();
+      resetDelete();
       confirmingDelete = true;
       deleteButton.textContent = "Confirm delete";
       return;
@@ -232,12 +300,19 @@ export function createEditor(records, writes, syncDate, dismiss = dialog => dial
   function finish(issue) {
     problem = issue;
     if (problem) refresh();
-    else if (asking()) thankYou("Thank you!");
+    else if (sheet.open) {
+      // A published feelings-only entry is no longer a draft, even during exit.
+      dialog.inert = true;
+      sheet.close(() => {
+        dialog.inert = false;
+        dialog.close();
+      });
+    } else if (asking()) thankYou("Thank you!");
     else dismiss(dialog);
   }
 
   return {
-    edit, refresh, finish, rememberTap,
+    edit, refresh, finish, rememberTap, cancelDrag: sheet.cancelDrag,
     discard() {
       clearTimeout(dismissTimer);
       writes.discard();

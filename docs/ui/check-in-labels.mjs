@@ -7,6 +7,8 @@ export const noticeLabels = {
 export const labels = {
   Morning: "Morning", Afternoon: "Afternoon", Evening: "Evening",
   Irritable: "Irritable", Anxious: "Anxious", Low: "Low", Calm: "Calm", Happy: "Happy", Tense: "Tense",
+  Sad: "Sad", Angry: "Angry", Strong: "Strong",
+  Headache: "Headache", Cramps: "Cramps", Dizziness: "Dizziness",
   None: "No pain", Mild: "Mild", Moderate: "Moderate", Severe: "Severe",
   Nausea: "Nausea", Bloating: "Bloating", Fatigue: "Fatigue"
 };

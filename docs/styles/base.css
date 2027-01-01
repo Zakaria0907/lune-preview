@@ -13,6 +13,9 @@
   --muted: #63677c;
   --red: #c8233c;
   --pink: #c02c74;
+  --tap: 44px;
+  --mist: #e9ebf2;
+  --mist-active: #d9dce5;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -45,6 +48,21 @@ button {
 button:active { transform: scale(.96); }
 
 button:focus-visible, input:focus-visible + span { outline: 3px solid #457fc1; outline-offset: 3px; }
+
+.neutral {
+  min-height: var(--tap);
+  background: var(--mist);
+  color: var(--ink);
+  font-weight: 560;
+  font-size: .965rem;
+  border-radius: 10px;
+  letter-spacing: -.015em;
+}
+
+.neutral[type=submit] { background: var(--mist-active); }
+@media (hover: hover) {
+  .neutral:enabled:hover { filter: brightness(.97); }
+}
 
 [hidden] { display: none !important; }
 

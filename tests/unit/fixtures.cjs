@@ -32,7 +32,8 @@ function fakeHost(value = null) {
 const jan1 = Date.UTC(2026, 0, 1) / 86400000;
 const empty = { period: false, time: null, moods: [], pain: null, symptoms: [] };
 const full = { ...empty, time: "Evening", moods: ["Low", "Calm"], pain: "None" };
-const current = { ...full, moods: ["Anxious", "Irritable"], symptoms: ["Fatigue", "Nausea", "Bloating"] };
+const historical = { ...full, moods: ["Anxious", "Irritable"], symptoms: ["Fatigue", "Nausea", "Bloating"] };
+const current = { ...full, moods: ["Anxious", "Calm"], symptoms: ["Fatigue", "Nausea", "Headache"] };
 const symptomOnly = { ...empty, symptoms: ["Fatigue"] };
 
-module.exports = { jan1, empty, full, current, symptomOnly, v1, v2, v3, v4, fakeHost };
+module.exports = { jan1, empty, full, current, historical, symptomOnly, v1, v2, v3, v4, fakeHost };

@@ -54,7 +54,7 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
   find('#log').click();
   let stamp = 0;
   function tap(selector) {
-    const event = new win.MouseEvent('click', { bubbles: true, detail: 1 });
+    const event = new win.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
     Object.defineProperty(event, 'timeStamp', { value: stamp += 200 });
     find(selector).dispatchEvent(event);
   }
@@ -86,24 +86,56 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
   await enter();
   assert(find('#entry [data-warning]') && askingFirstDay() &&
     localStorage.getItem('loom.check-ins') === null, 'a pending Yes then No cannot save under the cover');
-  locks.request = request;
   await closeEntry();
+  find('#log').click();
+  stamp += 500;
+  tap('#logFeelings');
+  for (const [type, elapsed] of [['pointerdown', 200], ['touchstart', 200], ['pointerup', 200],
+    ['pointerdown', 400], ['pointerup', 820], ['click', 820]]) {
+    const event = new win.PointerEvent(type, { bubbles: true, cancelable: true, detail: type === 'click' ? 1 : 0 });
+    Object.defineProperty(event, 'timeStamp', { value: stamp + elapsed });
+    assert(!find('#painLevel').dispatchEvent(event), 'repeated taps over the slider blocked before ' + type);
+  }
+  stamp += 820;
+  assert(find('#painValue').textContent === 'Not set', 'opening the sheet cannot select a pain level');
+  find('#painLevel').focus();
+  pressEnter();
+  find('#clearPain').focus();
+  pressEnter();
+  pressEnter(true);
+  assert(find('#applyFeelings').disabled && find('#painValue').textContent === 'Not set',
+    'held Enter on Clear cannot set No pain after returning focus to the slider');
+  find('[value=Happy]').click();
+  if (win.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    grant = null;
+    win.dispatchEvent(new Event('pagehide'));
+    find('#reveal').dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
+    tap('#reveal');
+    tap('#applyFeelings');
+    assert(!cover.open && !grant, 'double tap on cover cannot submit standalone feelings');
+  }
+  await confirmWrite(find('#cancelFeelings'));
+  await closeEntry();
+  locks.request = request;
   find('#prev').click(); // A blank past day opens the full editor.
   find('#log').click();
   find('#period').click();
   find('#firstDay').click();
   find('[value=Morning]').click();
+  find('#logFeelings').click();
   find('[value=Nausea]').click();
+  const apply = find('#applyFeelings');
+  apply.focus();
   win.dispatchEvent(new Event('pagehide'));
-  assert(cover.matches(':modal') && find('#entry').open, 'cover over draft');
+  assert(cover.matches(':modal') && find('#entry:modal') && find('#feelings:modal'), 'cover over both drafts');
   find('#reveal').click();
   win.dispatchEvent(new Event('pagehide'));
   assert(cover.open && !cover.classList.contains('opening') && !cover.getAnimations().length, 'hide interrupts reveal');
   await enter();
-  assert(find('#entry').open && find('[value=Morning]').checked && find('[value=Nausea]').checked, 'draft preserved');
-  const save = find('[type=submit]');
-  find('#period').focus();
-  save.focus();
+  assert(win.document.activeElement === apply && find('[value=Morning]').checked && find('[value=Nausea]').checked,
+    'reveal restores focus to the top sheet and preserves both drafts');
+  find('#painLevel').focus();
+  apply.focus();
   assert(!cover.open, 'focus inside the sheet keeps it visible');
   // Simulate each signal alone: an iPhone may not deliver the matching hide.
   for (const type of ['focus', 'visibilitychange', 'pageshow', 'blur']) {
@@ -113,17 +145,32 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
   }
   // Advance wall time without running timers, as if the page were suspended.
   now += 299000;
-  find('[value=Irritable]').click();
+  find('[value=Sad]').click();
   now += 299000;
   find('[value=Anxious]').click();
   assert(!cover.open && find('[value=Anxious]').checked, 'interaction renews five minutes');
+  now += 300000;
+  apply.click();
+  assert(cover.matches(':modal') && find('#feelings:modal'), 'expired click cannot apply feelings');
+  await enter(pressEnter);
+  pressEnter(true);
+  assert(find('#feelings:modal') && ['Morning', 'Sad', 'Anxious', 'Nausea'].every(v => find(`[value=${v}]`).checked),
+    'idle preserves both drafts and held Enter cannot apply feelings');
+  stamp += 500;
+  tap('#applyFeelings');
+  if (win.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    tap('#entry');
+    assert(find('#entry:modal'), 'a second tap after Done cannot dismiss the parent draft');
+  }
+  await waitFor(() => !find('#feelings').open, 'Done returns to the draft');
+  const save = find('#logForm [type=submit]');
+  save.focus();
   now += 300000;
   save.click();
   assert(cover.matches(':modal') && find('#entry').open, 'expired click cannot save');
   await enter(pressEnter);
   pressEnter(true);
-  assert(find('#entry').open && ['Morning', 'Irritable', 'Anxious', 'Nausea'].every(v => find(`[value=${v}]`).checked),
-    'idle preserves draft and held Enter cannot save');
+  assert(find('#entry').open && localStorage.getItem('loom.check-ins') === null, 'held Enter cannot save');
   await confirmWrite(save);
   find('#log').click();
   find('#delete').focus();

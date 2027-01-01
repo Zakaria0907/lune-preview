@@ -6,9 +6,12 @@ const checkIns = (() => {
   // "None" is an explicit pain answer; null is not.
   const storedTimes = Object.freeze(["Morning", "Afternoon", "Evening"]);
   const noticeTimes = Object.freeze([...storedTimes, "Night"]);
-  const storedMoods = Object.freeze(["Calm", "Happy", "Low", "Tense", "Irritable", "Anxious"]);
-  const storedSymptoms = Object.freeze(["Nausea", "Bloating", "Fatigue"]);
-  const storedPains = Object.freeze(["None", "Mild", "Moderate", "Severe"]);
+  const activeMoods = ["Happy", "Calm", "Sad", "Angry", "Anxious"];
+  const activeSymptoms = ["Fatigue", "Nausea", "Headache", "Cramps", "Dizziness"];
+  const storedMoods = [...activeMoods, "Low", "Tense", "Irritable"];
+  const storedSymptoms = [...activeSymptoms, "Bloating"];
+  const storedPains = ["None", "Mild", "Moderate", "Strong", "Severe"];
+  const legacySymptoms = ["Nausea", "Bloating", "Fatigue"];
   const requiredFields = ["period", "time", "moods", "pain", "symptoms"];
 
   function civilDay(day) {
@@ -24,7 +27,7 @@ const checkIns = (() => {
       [...values].every(id => ids.includes(id));
   }
 
-  function validEntry(entry, source) {
+  function validEntry(entry, source, legacy) {
     const stored = source === "stored";
     const potential = stored && entry?.potential === true && entry.period === false;
     const firstDay = entry?.period === true && entry.firstDay === true;
@@ -35,10 +38,13 @@ const checkIns = (() => {
     if (!requiredFields.every(key => Object.hasOwn(entry, key))) return false;
 
     const { period, time, moods, pain } = entry;
+    // Cached v4 scripts rely on this validator for both reads and staged writes.
+    if (legacy && (pain === "Strong" || !validChoices(moods, ["Calm", "Happy", "Low", "Tense", "Irritable", "Anxious"], 2) ||
+      !validChoices(entry.symptoms, legacySymptoms))) return false;
     return typeof period === "boolean" &&
       (time === null || storedTimes.includes(time)) &&
       (pain === null || storedPains.includes(pain)) &&
-      validChoices(moods, storedMoods, 2) && validChoices(entry.symptoms, storedSymptoms) &&
+      validChoices(moods, storedMoods) && validChoices(entry.symptoms, storedSymptoms) &&
       (!stored || potential || period || hasDetails(entry));
   }
 
@@ -52,11 +58,14 @@ const checkIns = (() => {
 
   // store reads/writes one civil day at a time. today() can change during a session.
   return function checkIns(store, today, policy = {}) {
-    const maxMoods = policy.maxMoods ?? 2;
+    // Deferred scripts can come from different releases. Never feed v5 answers
+    // to an old classic tab-store, which would publish them as v4.
+    const legacy = typeof tabStore !== "undefined" && !tabStore.version;
+    const maxMoods = policy.maxMoods ?? (legacy ? 2 : storedMoods.length);
     const times = policy.times ? Object.freeze([...policy.times]) : storedTimes;
-    const moods = Object.freeze(policy.moods ? [...policy.moods] : ["Irritable", "Anxious", "Low"]);
-    const symptoms = policy.symptoms ? Object.freeze([...policy.symptoms]) : storedSymptoms;
-    const pains = Object.freeze(policy.pains ? [...policy.pains] : ["None", "Moderate", "Severe"]);
+    const moods = Object.freeze([...(policy.moods || (legacy ? ["Irritable", "Anxious", "Low"] : activeMoods))]);
+    const symptoms = Object.freeze([...(policy.symptoms || (legacy ? legacySymptoms : activeSymptoms))]);
+    const pains = Object.freeze([...(policy.pains || (legacy ? ["None", "Moderate", "Severe"] : storedPains))]);
 
     function writable(day) {
       const now = today();
@@ -68,12 +77,12 @@ const checkIns = (() => {
       if (!civilDay(day)) throw new RangeError("Invalid civil day");
       const entry = store.read(day);
       if (entry === undefined) return;
-      if (!validEntry(entry, "stored")) throw new Error("Unsupported check-in");
+      if (!validEntry(entry, "stored", legacy)) throw new Error("Unsupported check-in");
       return copy(entry);
     }
 
     function prepare(day, draft, clearPotential) {
-      if (!writable(day) || !validEntry(draft, "draft")) return null;
+      if (!writable(day) || !validEntry(draft, "draft", legacy)) return null;
       const previous = get(day);
       const { time, moods: chosen, pain } = draft;
       // Only new choices face today's policy. Preserve the order of unchanged answers.
