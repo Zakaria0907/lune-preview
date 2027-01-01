@@ -2,10 +2,11 @@
 
 // Keep the public entry valid as a classic deferred script, including in a cached page.
 (async function startCalendar() {
-  const [dates, { createEditor }, { createCover }, text] = await Promise.all([
+  const [dates, { createEditor }, { createCover }, { trackGestures, dayFrom }, text] = await Promise.all([
     import("./ui/dates.mjs?v=2841524e4e40"),
     import("./ui/editor.mjs?v=00d39a8ce8fd"),
     import("./ui/cover.mjs?v=45ee5f65c467"),
+    import("./ui/gestures.mjs?v=8a41947338b8"),
     import("./ui/check-in-labels.mjs?v=f77fddbc9f60")
   ]);
   const { localDay, monthStart, weekday, yearOf, formatDay, fullDate } = dates;
@@ -75,6 +76,24 @@
   const monday=date=>date-weekday(date);
   const center=1000;
   let origin, row, first, visibleMonth, settle, roll;
+  const gesture = trackGestures(wheel, {
+    get rowHeight() { return row; },
+    get cursor() { return cursor; },
+    paint(day) {
+      cursor = day;
+      picked ??= new Set();
+      picked.add(day);
+    },
+    preview, renderWeeks,
+    cancel: endSelection,
+    alignAfterRelease() {
+      // Keep the last painted cell visible if it just entered at either edge.
+      if (cursor >= first - 7 && cursor < first) wheel.scrollTop -= row / 2;
+      if (cursor >= first + 35 && cursor < first + 42) wheel.scrollTop += row / 2;
+      alignWeek();
+    }
+  });
+
   function dayButton(date){
     const el=document.createElement("button");
     const log=records.entries.get(date);
@@ -96,7 +115,7 @@
     const tab=active>=first && active<first+35?active:
       picked && today>=first && today<first+35?today:first+17;
     for(const el of days.children){
-      const date=dayOf(el);
+      const date=dayFrom(el);
       el.tabIndex=date===tab?0:-1;
       el.setAttribute("aria-pressed",String(picked?picked.has(date):date===selected));
     }
@@ -115,18 +134,18 @@
     if(Math.abs(first-origin-center*7)>900*7){
       origin=first-center*7;
       wheel.scrollTop=center*row;
-      for(const el of days.children) el.style.gridRow=Math.max(1,1+(monday(dayOf(el))-origin)/7);
+      for(const el of days.children) el.style.gridRow=Math.max(1,1+(monday(dayFrom(el))-origin)/7);
     }
     const from=first-21, until=first+56;
     for(const el of [...days.children]){
-      const date=dayOf(el);
-      if((date<from || date>=until) && el!==down?.target) el.remove();
+      const date=dayFrom(el);
+      if((date<from || date>=until) && el!==gesture.target) el.remove();
       else el.classList.toggle("off",monthStart(date)!==month);
     }
     let next=days.firstElementChild;
     for(let date=from;date<until;date++){
-      while(next && dayOf(next)<date) next=next.nextElementSibling;
-      if(next && dayOf(next)===date) continue;
+      while(next && dayFrom(next)<date) next=next.nextElementSibling;
+      if(next && dayFrom(next)===date) continue;
       const el=dayButton(date);
       el.classList.toggle("off",monthStart(date)!==month);
       days.insertBefore(el,next);
@@ -173,14 +192,13 @@
     roll=requestAnimationFrame(step);
   }
   function alignWeek(){
-    if(roll || dragging) return;
+    if(roll || gesture.dragging) return;
     // A press can interrupt the roll until just after the snap timer fires.
-    if(down){settle=setTimeout(alignWeek,180);return}
+    if(gesture.target){settle=setTimeout(alignWeek,180);return}
     wheel.scrollTop=Math.round(wheel.scrollTop/row)*row;
     renderWeeks();
   }
   wheel.addEventListener("scroll",()=>{
-    if(down && !dragging && down.scroll!==wheel.scrollTop){suppressClick=true;stopStroke()}
     renderWeeks();
     clearTimeout(settle);
     settle=setTimeout(alignWeek,180);
@@ -213,14 +231,13 @@
     if(future) $("log").removeAttribute("aria-haspopup");
     else $("log").setAttribute("aria-haspopup","dialog");
   }
-  const dayOf=el=>Number(el?.closest('.day')?.dataset.day);
   function focusDay(date){
     if(date<first || date>=first+35) drawCalendar(monday(date)-14);
     days.querySelector(`[data-day="${date}"]`).focus({preventScroll:true});
   }
   function choose(date,focus=false){
     interrupt();
-    cancelGesture();
+    gesture.cancel();
     selected=date;
     if(date<first || date>=first+35) showDay(date);
     highlight();
@@ -235,14 +252,14 @@
     if(focus) focusDay(date);
   }
   $("today").onclick=()=>{
-    if(down) return;
+    if(gesture.target) return;
     if(!picked){interrupt();selected=today}
     showDay(today,true);
   };
   $("prev").onclick=()=>moveMonth(-1);
   $("next").onclick=()=>moveMonth(1);
   days.addEventListener("click",e=>{
-    const date=dayOf(e.target);
+    const date=dayFrom(e.target);
     if(!Number.isFinite(date)) return;
     if(!picked){choose(date,true);return}
     cursor=date;
@@ -251,7 +268,7 @@
     focusDay(date);
   });
   days.addEventListener("keydown",e=>{
-    const date=dayOf(e.target),week=weekday(date);
+    const date=dayFrom(e.target),week=weekday(date);
     const diff={ArrowRight:1,ArrowLeft:-1,ArrowDown:7,ArrowUp:-7,Home:-week,End:6-week};
     if(Object.hasOwn(diff,e.key)){
       const next=date+diff[e.key];
@@ -269,7 +286,7 @@
     $("summary").hidden=$("log").hidden=true;
     $("mark").hidden=false;
     const plan=records.entries.plan(picked);
-    $("mark").disabled=!!blocked || !plan || dragging;
+    $("mark").disabled=!!blocked || !plan || gesture.dragging;
     $("mark").textContent=plan?.unmark?"Unmark all":plan?.potential?(plan.period?"Mark days":"Mark potential"):"Mark period";
     $("selectDays").querySelector("span").textContent="Cancel";
     $("dateTitle").textContent=count+(count===1?" day selected":" days selected");
@@ -279,7 +296,7 @@
   function endSelection(){
     pending=null;
     showWarning(footer,blocked);
-    stopStroke();
+    gesture.stop();
     picked=null;
     $("days").classList.remove("selecting");
     $("summary").hidden=$("log").hidden=false;
@@ -295,118 +312,17 @@
     focusDay(cursor);
   };
   $("mark").onclick=()=>{
-    if(!picked?.size || dragging) return;
+    if(!picked?.size || gesture.dragging) return;
     const dates=[...picked];
     persist(next=>next.toggle(dates));
   };
   document.addEventListener("keydown",e=>{
     if(cover.open || e.key!=="Escape" || $("about").open) return;
-    if(down) suppressClick=true;
+    gesture.suppressRelease();
     if(picked){endSelection();focusDay(selected)}
-    else cancelGesture();
+    else gesture.cancel();
   });
 
-  // Leave vertical panning to the browser unless a stationary hold wins.
-  let down, timer, dragging=false, suppressClick=false, frame, lastFrame;
-  function stopStroke(){
-    clearTimeout(timer);
-    cancelAnimationFrame(frame);
-    down=null;
-    dragging=false;
-  }
-  function cancelGesture(){
-    if(dragging) endSelection();
-    else stopStroke();
-  }
-  function begin(point,target){
-    const start=dayOf(target);
-    if(!Number.isFinite(start)) return;
-    down={x:point.clientX,y:point.clientY,scroll:wheel.scrollTop,target:target.closest('.day')};
-    timer=setTimeout(()=>{
-      dragging=suppressClick=true;
-      cursor=start;
-      picked??=new Set();
-      picked.add(start);
-      preview();
-    },240);
-  }
-  function paint(x,y){
-    const date=dayOf(document.elementFromPoint(x,y));
-    if(Number.isFinite(date)){cursor=date;picked.add(date)}
-  }
-  function scrollEdge(now){
-    const {top,bottom,left,right}=wheel.getBoundingClientRect();
-    const {x,y}=down;
-    if(x<left || x>=right || y<top || y>=bottom) return;
-    const edge=row*.43;
-    const speed=Math.min(1,Math.max(0,(y-bottom+edge)/edge))-Math.min(1,Math.max(0,(top+edge-y)/edge));
-    if(!speed) return;
-    const before=wheel.scrollTop;
-    wheel.scrollTop+=Math.sign(speed)*Math.max(1,Math.abs(speed)*row*Math.min(50,now-lastFrame)/200);
-    renderWeeks();
-    if(wheel.scrollTop!==before){
-      const previous=cursor;
-      paint(x,y);
-      if(previous!==cursor) preview();
-    }
-    lastFrame=now;
-    frame=requestAnimationFrame(scrollEdge);
-  }
-  function move(point){
-    if(!down) return;
-    const {clientX:x,clientY:y}=point;
-    const dx=x-down.x,dy=y-down.y;
-    if(!dragging){
-      if(Math.hypot(dx,dy)>9){suppressClick=true;stopStroke()}
-      return;
-    }
-    // Sample the stroke between sparse move events, never a span of dates.
-    const steps=Math.ceil(Math.hypot(dx,dy)/12);
-    const previous=cursor;
-    for(let i=1;i<=steps;i++) paint(down.x+dx*i/steps,down.y+dy*i/steps);
-    down.x=x;down.y=y;
-    if(cursor!==previous) preview();
-    cancelAnimationFrame(frame);
-    lastFrame=performance.now();
-    frame=requestAnimationFrame(scrollEdge);
-  }
-  function release(point){
-    if(!dragging){stopStroke();return}
-    move(point);
-    stopStroke();
-    preview();
-    // Keep the last painted cell visible if it just entered at either edge.
-    if(cursor>=first-7 && cursor<first) wheel.scrollTop-=row/2;
-    if(cursor>=first+35 && cursor<first+42) wheel.scrollTop+=row/2;
-    alignWeek();
-  }
-  wheel.addEventListener("contextmenu",e=>e.preventDefault());
-  document.addEventListener("pointerdown",e=>{
-    suppressClick=false;
-    if(!e.isPrimary){cancelGesture();return}
-    if(e.pointerType!=="touch" && e.button===0 && wheel.contains(e.target)) begin(e,e.target);
-  });
-  window.addEventListener("pointermove",e=>{if(e.pointerType!=="touch") move(e)});
-  window.addEventListener("pointerup",e=>{if(e.pointerType!=="touch") release(e)});
-  window.addEventListener("pointercancel",e=>{if(e.pointerType!=="touch") cancelGesture()});
-  wheel.addEventListener("click",e=>{
-    if(suppressClick && e.detail) e.stopPropagation();
-  },true);
-  wheel.addEventListener("touchstart",e=>{
-    if(e.touches.length===1) begin(e.touches[0],e.target);
-    else cancelGesture();
-  },{passive:true});
-  wheel.addEventListener("touchmove",e=>{
-    if(dragging && !e.cancelable){cancelGesture();return}
-    if(dragging) e.preventDefault();
-    move(e.touches[0]);
-  },{passive:false});
-  wheel.addEventListener("touchcancel",cancelGesture);
-  wheel.addEventListener("touchend",e=>{
-    if(!down) return;
-    if(dragging && e.cancelable) e.preventDefault();
-    release(e.changedTouches[0]);
-  },{passive:false});
   $("guide").onclick=()=>$("about").showModal();
   $("done").onclick=()=>$("about").close();
   for(const dialog of [$("about"),$("entry")]){
@@ -433,7 +349,7 @@
     }
     if(day===today)return;
     if(!editor.open) interrupt();
-    cancelGesture();
+    gesture.cancel();
     const follow=!picked && today===selected && !editor.open;
     today=day;
     if(editor.open) editor.refresh();
@@ -455,7 +371,7 @@
 
   const cover = createCover({
     calendar: {
-      cancelGesture,
+      cancelGesture: gesture.cancel,
       stopRoll() { if (roll) stopRoll(); },
       resetRoll() { if (roll) showDay(today); }
     },
