@@ -27,9 +27,10 @@ runFixture(async ({ win, find, closeEntry, enter }) => {
     const [wipe] = cover.getAnimations();
     const blocks = ['.branding', '#calendar', '.details', '#log', '#selectDays'].map(s => find(s).getAnimations()[0]);
     const delays = blocks.map(a => a.effect.getTiming().delay);
-    assert(delays[0] >= wipe.effect.getTiming().duration && delays.every((t, i) => !i || t > delays[i - 1]), 'blocks stagger after wipe');
+    assert(delays.every((t, i) => !i || t > delays[i - 1]), 'blocks enter in order');
     assert(blocks.every(a => a.effect.getTiming().easing === 'ease-out' && win.getComputedStyle(a.effect.target).opacity === '0'), 'no early flash');
-    for (const a of [wipe, ...blocks]) a.currentTime = delays[1] + 50;
+    for (const a of [wipe, ...blocks]) a.currentTime = wipe.effect.getTiming().duration * .8;
+    assert(Number(win.getComputedStyle(find('#calendar')).opacity) > .9, 'calendar visible before the circle clears');
     find('#log').click();
     assert(cover.matches(':modal') && !find('#entry').open, 'no tap-through during entrances');
     win.dispatchEvent(new Event('pagehide'));

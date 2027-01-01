@@ -1,12 +1,13 @@
 const idleMilliseconds = 5 * 60 * 1000;
+// Start under the expanding circle so it reveals the calendar, not just the pale background.
 const entrances = [
-  [".branding", 0, -14, 450],
-  [".toolbar, #calendar", -18, 0, 525],
-  [".details", 16, 0, 600],
-  ["#log, #mark", -6, 14, 675],
-  ["#selectDays", 6, 14, 720],
-  ["#summary", -10, 0, 770],
-  [".demo", 0, 10, 770]
+  [".branding", 0, -14, 75],
+  [".toolbar, #calendar", -18, 0, 150],
+  [".details", 16, 0, 225],
+  ["#log, #mark", -6, 14, 300],
+  ["#selectDays", 6, 14, 345],
+  ["#summary", -10, 0, 395],
+  [".demo", 0, 10, 395]
 ];
 
 export function createCover({ calendar, editor, interrupt, syncDate }) {
