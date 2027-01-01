@@ -112,19 +112,19 @@ h1 span {
   --controls: 346px;
   /* A cached base sheet can predate the tokens. Keep JS row measurements valid. */
   --break: 14px;
-  --reserve: calc(2 * var(--break) + var(--space-1, 4px));
-  --weeks: calc(100dvh - env(safe-area-inset-bottom) - var(--controls) - 4 * var(--space) - var(--reserve));
+  --reserve: calc(var(--break) + var(--space-1, 4px));
+  --weeks: calc(100dvh - env(safe-area-inset-bottom) - var(--controls) - 4 * var(--space) - var(--break) - var(--reserve));
   --row: clamp(var(--tap, 44px), round(down, var(--weeks) / 10, 1px), 60px);
   --size: min(48px, var(--row) - var(--space-2, 8px));
 }
 
 .months #wheel {
-  /* Use the bottom padding for month breaks without moving the controls. */
+  /* The wheel margin covers one break; borrow a second from the padding. */
   --tail: 0px;
   box-sizing: content-box;
   height: clamp(5 * var(--step), round(down, var(--weeks), var(--step)), 10 * var(--step));
   padding-bottom: var(--tail);
-  margin-bottom: calc(-1 * var(--tail));
+  margin-bottom: calc(var(--break) - var(--tail));
 }
 
 .months #calendar { padding-bottom: var(--reserve); }
